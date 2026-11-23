@@ -24,6 +24,7 @@ const pageLabels: Record<string, string> = {
 };
 
 function pageLabel(pathname: string): string {
+  if (pathname.includes("/resources")) return "团队资源空间";
   if (/\/events\/\d+/.test(pathname)) return "活动详情";
   // 个人空间路由 /app/me/calendar 的末段是 calendar，不能命中“团队日历”。
   if (/^\/app\/me\//.test(pathname)) return pageLabels.me;
@@ -66,6 +67,7 @@ export function AppShell() {
         { to: `/app/teams/${teamId}/calendar`, label: "团队日历", icon: "calendar" },
         { to: `/app/teams/${teamId}/tasks`, label: "任务看板", icon: "tasks" },
         { to: `/app/teams/${teamId}/announcements`, label: "团队通告", icon: "bell", badge: unackedAnnouncements },
+        { to: `/app/teams/${teamId}/resources`, label: "资源空间", icon: "document" },
         { to: `/app/teams/${teamId}/members`, label: "团队成员", icon: "users" },
         { to: `/app/teams/${teamId}/settings`, label: "团队设置", icon: "settings" },
         { to: "/app/notifications", label: "通知", icon: "bell", badge: inboxTotal },

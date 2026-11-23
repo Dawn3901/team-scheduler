@@ -376,3 +376,28 @@ class ReadCursor(Base):
     target_type: Mapped[str] = mapped_column(String, primary_key=True)
     target_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     last_read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+class TeamDocument(Base):
+    """RESOURCE-1：团队共享 Markdown，version 用于并发写保护。"""
+
+    __tablename__ = "team_documents"
+    __table_args__ = (
+        CheckConstraint("length(title) BETWEEN 1 AND 100", name="ck_team_documents_title"),
+        CheckConstraint("length(content) <= 100000", name="ck_team_documents_content"),
+        CheckConstraint("version > 0", name="ck_team_documents_version"),
+        Index("idx_team_documents_team_updated", "team_id", "updated_at", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(String, nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    updated_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default=text("1")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

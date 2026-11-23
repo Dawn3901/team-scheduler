@@ -23,6 +23,7 @@ BUSINESS_TABLES = {
     "messages",
     "message_mentions",
     "read_cursors",
+    "team_documents",
 }
 
 AVATAR_COLUMNS = {"avatar_file", "avatar_updated_at"}
@@ -67,7 +68,7 @@ def test_upgrade_head_downgrade_and_upgrade_again(tmp_path: Path) -> None:
     assert {"idx_team_members_user", "idx_team_one_owner"} <= _indexes(db_path, "team_members")
     with sqlite3.connect(db_path) as connection:
         version = connection.execute("SELECT version_num FROM alembic_version").fetchone()
-    assert version == ("c8f21d4b7a90",)
+    assert version == ("d9e3a17c6b42",)
 
     drift = _run_alembic(db_path, "check")
     assert drift.returncode == 0, drift.stdout + drift.stderr
@@ -147,7 +148,7 @@ def test_message_migration_adds_tables_and_note_column(tmp_path: Path) -> None:
     assert MESSAGE_COLUMNS <= columns
 
     # 降级到上一版本后表与列都应消失，再升级可恢复（头像迁移仍需保留）。
-    assert _run_alembic(db_path, "downgrade", "-1").returncode == 0
+    assert _run_alembic(db_path, "downgrade", "a71c4f0d2e93").returncode == 0
     with sqlite3.connect(db_path) as connection:
         tables = {
             row[0]

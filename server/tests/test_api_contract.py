@@ -68,6 +68,12 @@ FROZEN_OPERATIONS: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/v1/me/tasks"),
         ("GET", "/api/v1/me/agenda"),
         ("POST", "/api/v1/teams/{team_id}/assistant/chat"),
+        # CR-017 / RESOURCE-1
+        ("GET", "/api/v1/teams/{team_id}/documents"),
+        ("POST", "/api/v1/teams/{team_id}/documents"),
+        ("GET", "/api/v1/teams/{team_id}/documents/{document_id}"),
+        ("PATCH", "/api/v1/teams/{team_id}/documents/{document_id}"),
+        ("DELETE", "/api/v1/teams/{team_id}/documents/{document_id}"),
         # CR-015 / AUTH-8：上传与删除自己的头像（读取接口带版本号路径，不进入冻结表）。
         ("POST", "/api/v1/auth/me/avatar"),
         ("DELETE", "/api/v1/auth/me/avatar"),
@@ -138,6 +144,7 @@ PAGINATED_PATHS = [
     "/api/v1/teams/{team_id}/events",
     "/api/v1/teams/{team_id}/tasks",
     "/api/v1/notifications",
+    "/api/v1/teams/{team_id}/documents",
 ]
 
 TIMESTAMP_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{6})?Z$")
@@ -209,7 +216,7 @@ def test_frozen_operation_set_matches_openapi() -> None:
         if method.upper() in {"GET", "POST", "PATCH", "DELETE"}
     }
     assert actual == set(FROZEN_OPERATIONS)
-    assert len(actual) == 59
+    assert len(actual) == 64
 
 
 def test_documented_endpoint_table_matches_frozen_contract() -> None:
