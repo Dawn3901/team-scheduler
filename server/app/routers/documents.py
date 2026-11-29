@@ -4,11 +4,13 @@ from typing import Annotated
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_db
-from app.deps import CurrentUser, MemberContext
+from app.deps import CurrentUser, MemberContext, bearer_scheme, get_current_user
+from app.models import User
 from app.schemas_document import DocumentCreate, DocumentUpdate
 from app.services import documents as service
 
@@ -72,10 +74,25 @@ def upload_document_file(
     return service.upload_file(db, ctx, user, file.filename, data)
 
 
+def download_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+    db: Db,
+    token: Annotated[str, Query(max_length=4096)] = "",
+) -> User:
+    """ADR-009：`<img>`/`<object>` 无法带 Authorization 头，因此下载允许 `?token=`。
+
+    Bearer 头仍然优先；两者都没有则 401。令牌只用于本次鉴权，不进入日志（日志记 user_id）。
+    """
+    return get_current_user(credentials, db, token)
+
+
+DownloadUser = Annotated[User, Depends(download_user)]
+
+
 @router.get("/teams/{team_id}/documents/{document_id}/download")
 def download_document_file(
     ctx: MemberContext,
-    user: CurrentUser,
+    user: DownloadUser,
     db: Db,
     document_id: int,
     inline: Annotated[int, Query(ge=0, le=1)] = 0,

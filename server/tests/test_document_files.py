@@ -194,3 +194,22 @@ def test_download_response_declares_content_type(client, workspace, tmp_path, mo
     assert response.status_code == 200
     assert response.headers["content-type"] == "image/png"
     assert response.headers["content-disposition"].startswith("inline")
+
+
+def test_download_accepts_token_query_for_image_tags(client, workspace, tmp_path, monkeypatch):
+    """ADR-009：<img>/<object> 不能带 Authorization 头，下载支持 ?token=。"""
+    from app.security import create_access_token
+
+    monkeypatch.setattr(get_settings(), "files_dir", str(tmp_path))
+    team, _, owner, member, outsider = workspace
+    doc = upload(client, team.id, member, "照片.png", PNG).json()
+    url = f"/api/v1/teams/{team.id}/documents/{doc['id']}/download?inline=1"
+    token = create_access_token(owner.id, owner.username)
+    with_token = client.get(f"{url}&token={token}")
+    assert with_token.status_code == 200
+    assert with_token.headers["content-type"] == "image/png"
+    # 非成员带令牌仍 404；无任何凭据 401；坏令牌 401。
+    outsider_token = create_access_token(outsider.id, outsider.username)
+    assert client.get(f"{url}&token={outsider_token}").status_code == 404
+    assert client.get(url).status_code == 401
+    assert client.get(f"{url}&token=broken").status_code == 401

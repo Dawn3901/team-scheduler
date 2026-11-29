@@ -1,4 +1,4 @@
-import { deleteDocument, documentFileUrl, type TeamDocument } from "@teamsync/shared";
+import { deleteDocument, documentFileUrl, getToken, type TeamDocument } from "@teamsync/shared";
 import { useState } from "react";
 
 function sizeLabel(bytes: number): string {
@@ -19,8 +19,10 @@ export default function FileResourceCard({
 }) {
   const [failed, setFailed] = useState(false);
   const file = doc.file;
-  const download = documentFileUrl(teamId, doc.id, false, doc.version);
-  const preview = file?.inline ? documentFileUrl(teamId, doc.id, true, doc.version) : null;
+  // 预览/下载链接把令牌放查询参数：<img>/<object>/<a download> 都带不了 Authorization 头。
+  const token = getToken();
+  const download = documentFileUrl(teamId, doc.id, false, doc.version, token);
+  const preview = file?.inline ? documentFileUrl(teamId, doc.id, true, doc.version, token) : null;
   const isImage = file?.mime.startsWith("image/") ?? false;
 
   return (

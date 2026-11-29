@@ -43,7 +43,19 @@ export function uploadDocumentFile(teamId: number, file: File) {
   return request<TeamDocument>(`${base(teamId)}/files`, { method: "POST", body });
 }
 
-/** RESOURCE-2：下载地址；inline=1 仅图片/PDF 会内联预览。 */
-export function documentFileUrl(teamId: number, id: number, inline = false, version = 0) {
-  return `/api/v1${base(teamId)}/${id}/download?inline=${inline ? 1 : 0}&v=${version}`;
+/**
+ * RESOURCE-2：下载地址；inline=1 仅图片/PDF 会内联预览。
+ * <img>/<object> 不能带 Authorization 头，所以把令牌放查询参数；
+ * 与 `access_token` 放在路径里的做法一致（ADR-009）。
+ */
+export function documentFileUrl(
+  teamId: number,
+  id: number,
+  inline = false,
+  version = 0,
+  token: string | null = null,
+) {
+  const query = new URLSearchParams({ inline: inline ? "1" : "0", v: String(version) });
+  if (token) query.set("token", token);
+  return `/api/v1${base(teamId)}/${id}/download?${query}`;
 }
