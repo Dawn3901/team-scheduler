@@ -83,6 +83,7 @@ export default function ResourcesPage() {
   const [q, setQ] = useState("");
   const [offset, setOffset] = useState(0);
   const [uploading, setUploading] = useState(false);
+  const navigate = useNavigate();
   const isNew = documentId === "new";
   const isNewSheet = documentId === "new-sheet";
   const id = Number(documentId);
@@ -103,7 +104,7 @@ export default function ResourcesPage() {
         <div className="resource-library-foot">Markdown 文档 · 团队内共享</div>
       </aside>
       <div className="resource-main">
-        {isNewSheet ? <SpreadsheetEditor key={`${teamId}-new-sheet`} teamId={teamId} doc={null} isNew onSaved={async saved => { await documents.refetch(); window.history.replaceState(null, "", `${base}/${saved.id}`); }} /> : isNew ? <DocumentEditor key={`${teamId}-new`} teamId={teamId} doc={emptyDocument} isNew zone={team?.timezone || "Asia/Shanghai"} /> : !documentId ? <div className="resource-empty"><span><Icon name="document" /></span><p className="eyebrow">A PLACE FOR YOUR IDEAS</p><h2>让知识留在团队里</h2><p>会议纪要、项目说明、协作约定…<br />从一份 Markdown 文档开始，把经验变成共识。</p><Link className="btn btn-primary" to={`${base}/new`}>创建第一份文档</Link><small>支持标题、列表、代码块、表格与安全链接预览</small></div> : detail.isPending && Number.isInteger(id) && id > 0 ? <p className="resource-list-note">正在打开文档…</p> : detail.data ? (detail.data.kind === "spreadsheet" ? <SpreadsheetEditor key={`${teamId}-${id}`} teamId={teamId} doc={detail.data} isNew={false} onSaved={async saved => { client.setQueryData(["team-documents", teamId, "detail", saved.id], saved); await documents.refetch(); }} /> : detail.data.kind === "file" ? <FileResourceCard key={`${teamId}-${id}`} teamId={teamId} doc={detail.data} onDeleted={async () => { await documents.refetch(); window.history.replaceState(null, "", base); }} /> : <DocumentEditor key={`${teamId}-${id}`} teamId={teamId} doc={detail.data} isNew={false} zone={team?.timezone || "Asia/Shanghai"} />) : <div className="resource-empty" role="alert"><h2>文档无法打开</h2><p>{detail.error ? friendlyMessage(detail.error) : "文档地址无效"}</p><Link to={base}>返回资源空间</Link>{detail.isError && <button className="btn btn-secondary" onClick={() => void detail.refetch()}>重试</button>}</div>}
+        {isNewSheet ? <SpreadsheetEditor key={`${teamId}-new-sheet`} teamId={teamId} doc={null} isNew onSaved={async saved => { navigate(`${base}/${saved.id}`, { replace: true }); await documents.refetch(); }} /> : isNew ? <DocumentEditor key={`${teamId}-new`} teamId={teamId} doc={emptyDocument} isNew zone={team?.timezone || "Asia/Shanghai"} /> : !documentId ? <div className="resource-empty"><span><Icon name="document" /></span><p className="eyebrow">A PLACE FOR YOUR IDEAS</p><h2>让知识留在团队里</h2><p>会议纪要、项目说明、协作约定…<br />从一份 Markdown 文档开始，把经验变成共识。</p><Link className="btn btn-primary" to={`${base}/new`}>创建第一份文档</Link><small>支持标题、列表、代码块、表格与安全链接预览</small></div> : detail.isPending && Number.isInteger(id) && id > 0 ? <p className="resource-list-note">正在打开文档…</p> : detail.data ? (detail.data.kind === "spreadsheet" ? <SpreadsheetEditor key={`${teamId}-${id}`} teamId={teamId} doc={detail.data} isNew={false} onSaved={async saved => { client.setQueryData(["team-documents", teamId, "detail", saved.id], saved); await documents.refetch(); }} /> : detail.data.kind === "file" ? <FileResourceCard key={`${teamId}-${id}`} teamId={teamId} doc={detail.data} onDeleted={async () => { navigate(base, { replace: true }); await documents.refetch(); }} /> : <DocumentEditor key={`${teamId}-${id}`} teamId={teamId} doc={detail.data} isNew={false} zone={team?.timezone || "Asia/Shanghai"} />) : <div className="resource-empty" role="alert"><h2>文档无法打开</h2><p>{detail.error ? friendlyMessage(detail.error) : "文档地址无效"}</p><Link to={base}>返回资源空间</Link>{detail.isError && <button className="btn btn-secondary" onClick={() => void detail.refetch()}>重试</button>}</div>}
       </div>
     </div>
     {uploading && (
@@ -112,9 +113,9 @@ export default function ResourcesPage() {
         onClose={() => setUploading(false)}
         onUploaded={async saved => {
           setUploading(false);
+          client.setQueryData(["team-documents", teamId, "detail", saved.id], saved);
+          navigate(`${base}/${saved.id}`, { replace: true });
           await documents.refetch();
-          window.history.replaceState(null, "", `${base}/${saved.id}`);
-          void client.invalidateQueries({ queryKey: ["team-documents", teamId, "detail", saved.id] });
         }}
       />
     )}

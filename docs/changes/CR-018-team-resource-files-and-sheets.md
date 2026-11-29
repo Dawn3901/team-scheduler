@@ -1,7 +1,7 @@
 # CR-018：团队资源空间增强（文件附件与可协作表格）
 
 - 日期：2026-11-29
-- 状态：**用户明确授权 · 实施中 · 待 A/B 复核**
+- 状态：**用户明确授权 · 已实施 · 待 A/B 复核**
 - 关联：RESOURCE-1（CR-017 团队 Markdown 资源空间）、ADR-007、TEAM-8 多团队隔离
 - 前置决策（用户 2026-11-29 确认）：
   1. 表格采用 **A 档**：网格 + 手动保存 + 乐观锁，不做实时协同；
@@ -90,3 +90,22 @@ CREATE TABLE team_document_files (
 |---|---|---|---|
 | A 后端/数据/基础设施 | | | |
 | B 前端/交互/三端/产品 | | | |
+
+## 8. 实施记录（2026-11-29）
+
+| 阶段 | 内容 |
+|---|---|
+| P0 | 本文 + ADR-008 |
+| P1 | 迁移 `f3a7c2e91b54`（`kind` 列 + `team_document_files` 表）、模型、迁移测试（升级保旧数据 / 降级回滚） |
+| P2 | `services/storage.py`（魔数嗅探、白名单、随机名、路径校验）、上传/下载端点、配额与错误码、`test_document_files.py` 8 条、契约 64→66 |
+| P3 | 共享 API（FormData 不覆盖 Content-Type）、`UploadFileDialog`、`FileResourceCard`、列表类型徽标、页头三入口 |
+| P4 | `lib/spreadsheet.ts`（模型/CSV/序列化）+ 5 条单测、`SpreadsheetEditor`（手动保存 + 乐观锁 + CSV 导入导出） |
+| P5 | `ResourcesPage.files.test.tsx` 5 条、`e2e/resources-files.spec.ts`、用户手册/已知限制/契约文档同步 |
+
+验证：
+- 后端 `pytest` **227 passed**，Ruff 通过；
+- 共享包 typecheck 通过；Web `vitest` **124 passed**，ESLint、typecheck、构建通过；
+- 新增 E2E `resources-files.spec.ts` 通过（上传→内联预览→下载→表格保存→409 冲突→删除后 404）；
+- 全量 E2E 36 通过 / 3 失败，失败的 3 条（`collaboration.spec.ts:112、:183`、`personal-calendar.spec.ts:24`）在**未加本分支改动的基线上同样失败**，属既有问题，不在本次范围。
+
+已知限制：不做实时协同与单元格级合并；无文件历史版本；不做病毒扫描；`.doc/.xls/.ppt` 需另存新格式。

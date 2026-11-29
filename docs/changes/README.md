@@ -20,6 +20,7 @@
 | [CR-014](CR-014-ai-assistant.md) | 可拖动 AI 日程助手 | **用户要求 · 已实施 · 待 A/B 复核**（2026-11-16） | 新增 `/teams/{id}/assistant/chat` 与 503 `AI_UNAVAILABLE`（契约 43） |
 | [CR-015](CR-015-user-avatar-and-notification-merge.md) | 用户上传头像（AUTH-8）+ 同一活动同类通知合并 | **用户要求 · 已实施 · 待 A/B 复核**（2026-11-16） | 新增两个头像接口（契约 45）、迁移 `a71c4f0d2e93`、依赖 python-multipart；侧栏布局修复 |
 | [CR-016](CR-016-team-messages-announcements.md) | 团队沟通一期：统一消息 + 通告 + 参与者备注 + 收件箱 | **用户确认 · 已实施 · 待 A/B 复核**（2026-11-17） | 5 张新表 + `event_participants.note`、迁移 `c8f21d4b7a90`、14 个新端点（契约 59）；见 [ADR-006](ADR-006-object-scoped-messaging.md) |
+| [CR-018](CR-018-team-resource-files-and-sheets.md) | 团队资源空间：文件附件与可协作表格 | **用户授权 · 已实施 · 待 A/B 复核**（2026-11-29） | 新增 1 表 1 列、2 个端点；契约 66 |
 
 > **本期排期顺序**：CR-006 → CR-007 → CR-002（2026-11-09 决定）。整体排期见 [六周计划 §5 P1 排期](../01-六周项目计划.md) 和 [W2 进度与 P1 排期](../dev/08-W2进度与P1排期-2026-11-09.md)；任一门禁风险时 P1 先让路。
 >
