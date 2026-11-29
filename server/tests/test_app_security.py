@@ -58,3 +58,11 @@ def test_configure_logging_honors_log_level() -> None:
     finally:
         root.setLevel(original_root_level)
         app_logger.setLevel(original_app_level)
+
+
+def test_web_csp_allows_resource_file_previews() -> None:
+    """RESOURCE-2：图片预览需要 img-src 放行 blob:，PDF 预览需要 object-src（Web 页面用 WEB_CSP）。"""
+    from app.main import WEB_CSP
+
+    assert "img-src 'self' data: blob:" in WEB_CSP
+    assert "object-src 'self'" in WEB_CSP

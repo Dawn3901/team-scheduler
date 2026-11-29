@@ -1,4 +1,5 @@
 import { deleteDocument, documentFileUrl, type TeamDocument } from "@teamsync/shared";
+import { useState } from "react";
 
 function sizeLabel(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -16,6 +17,7 @@ export default function FileResourceCard({
   doc: TeamDocument;
   onDeleted: () => void;
 }) {
+  const [failed, setFailed] = useState(false);
   const file = doc.file;
   const download = documentFileUrl(teamId, doc.id, false, doc.version);
   const preview = file?.inline ? documentFileUrl(teamId, doc.id, true, doc.version) : null;
@@ -50,7 +52,18 @@ export default function FileResourceCard({
       </div>
       {preview ? (
         isImage ? (
-          <img className="resource-file-preview" src={preview} alt={doc.title} />
+          failed ? (
+            <p className="resource-error" role="alert">
+              图片预览失败（可能是用户取消确认请求或网络中断）。<a href={download}>下载查看</a>
+            </p>
+          ) : (
+            <img
+              className="resource-file-preview"
+              src={preview}
+              alt={doc.title}
+              onError={() => setFailed(true)}
+            />
+          )
         ) : (
           <object className="resource-file-preview" data={preview} type="application/pdf" aria-label={doc.title}>
             <p>当前浏览器无法内联预览 PDF，请<a href={download}>下载查看</a>。</p>
