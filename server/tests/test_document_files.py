@@ -171,3 +171,26 @@ def test_spreadsheet_create_and_validate(client, workspace):
         json={"title": "太宽", "content": jsonlib.dumps(too_many), "kind": "spreadsheet"},
     )
     assert overflow.status_code == 422
+
+
+def test_image_with_wrong_magic_is_rejected(client, workspace, tmp_path, monkeypatch):
+    """被改名成 .png 的非图片文件必须拒绝，否则前端会渲染成破图。"""
+    monkeypatch.setattr(get_settings(), "files_dir", str(tmp_path))
+    team, _, _, member, _ = workspace
+    response = upload(client, team.id, member, "假图片.png", b"not-a-real-png")
+    assert response.status_code == 422
+    assert response.json()["code"] == "UNPROCESSABLE_ENTITY"
+    assert [item for item in tmp_path.rglob("*") if item.is_file()] == []
+
+
+def test_download_response_declares_content_type(client, workspace, tmp_path, monkeypatch):
+    monkeypatch.setattr(get_settings(), "files_dir", str(tmp_path))
+    team, _, owner, member, _ = workspace
+    doc = upload(client, team.id, member, "照片.png", PNG).json()
+    response = client.get(
+        f"/api/v1/teams/{team.id}/documents/{doc['id']}/download?inline=1",
+        headers=headers(owner),
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/png"
+    assert response.headers["content-disposition"].startswith("inline")

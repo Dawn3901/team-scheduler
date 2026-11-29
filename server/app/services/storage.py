@@ -44,6 +44,19 @@ def is_inline(filename: str) -> bool:
     return extension in INLINE_EXTENSIONS
 
 
+def sniff_full(data: bytes) -> tuple[str, str] | None:
+    """更精确的图片嗅探：返回 (扩展名, MIME)；用于识别被改名成 .png 的非 PNG 文件。"""
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "png", "image/png"
+    if data[:3] == b"\xff\xd8\xff":
+        return "jpg", "image/jpeg"
+    if data[:6] in {b"GIF87a", b"GIF89a"}:
+        return "gif", "image/gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp", "image/webp"
+    return None
+
+
 def sniff_extension(data: bytes) -> str | None:
     """按魔数识别常见格式；识别不了返回 None（调用方决定是否接受）。"""
     if data.startswith(b"%PDF-"):
@@ -93,6 +106,15 @@ def validate_content(data: bytes, extension: str, max_bytes: int) -> None:
     if extension in {"docx", "xlsx", "pptx"}:
         if sniffed != "zip":
             raise ApiError(422, "UNPROCESSABLE_ENTITY", "文件内容与扩展名不一致")
+        return
+    if extension in {"png", "jpg", "gif", "webp"}:
+        detected = sniff_full(data)
+        if detected is None:
+            raise ApiError(
+                422,
+                "UNPROCESSABLE_ENTITY",
+                "文件内容不是有效的图片（可能被重命名过），请上传原始图片",
+            )
         return
     if extension in {"txt", "md", "csv"}:
         # 纯文本没有魔数：拒绝明显的二进制内容（含 NUL 字节）。

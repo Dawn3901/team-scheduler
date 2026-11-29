@@ -54,14 +54,19 @@ export default function FileResourceCard({
         isImage ? (
           failed ? (
             <p className="resource-error" role="alert">
-              图片预览失败（可能是用户取消确认请求或网络中断）。<a href={download}>下载查看</a>
+              图片无法显示，可能文件不是有效图片或浏览器拦截了预览。请
+              <a href={download}>下载查看</a>；若是原始图片，请重新上传正确格式的文件。
             </p>
           ) : (
             <img
               className="resource-file-preview"
               src={preview}
               alt={doc.title}
-              onError={() => setFailed(true)}
+              // 浏览器不可用的判定只代表“渲染失败”，把状态与实际原因写进日志便于排查。
+              onError={event => {
+                console.error("资源图片预览失败", preview, event);
+                setFailed(true);
+              }}
             />
           )
         ) : (

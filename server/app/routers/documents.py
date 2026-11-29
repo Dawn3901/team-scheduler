@@ -94,5 +94,7 @@ def download_document_file(
             "Content-Disposition": f"{disposition}; filename*=UTF-8''{encoded}",
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
+            # 显式注解资源类型：CSP 的 img-src/object-src 与下载行为的判定都依赖它。
+            "Content-Type": attachment.mime,
         },
     )
