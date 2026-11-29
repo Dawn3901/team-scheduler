@@ -44,8 +44,14 @@ export function setToken(token: string | null): void {
 
 function buildHeaders(init: RequestInit): Headers {
   const headers = new Headers(init.headers);
+  const isFormData =
+    typeof FormData !== "undefined" && init.body instanceof FormData;
   if (typeof init.body === "string" && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
+  }
+  // RESOURCE-2：multipart 由浏览器自动带 boundary，不能手动设置 Content-Type。
+  if (isFormData) {
+    headers.delete("Content-Type");
   }
   const token = getToken();
   if (token && !headers.has("Authorization")) {

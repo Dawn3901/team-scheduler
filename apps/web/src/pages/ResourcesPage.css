@@ -81,3 +81,21 @@
   .resource-editor-toolbar { padding: 10px 14px; gap: 3px; }.resource-editor-toolbar button { padding: 6px 10px; }.resource-editor-toolbar > span { font-size: 9px; }.resource-content-label textarea { padding: 20px 18px; min-height: 330px; }.resource-savebar { padding: 15px; flex-wrap: wrap; }.resource-savebar > div { margin-left: auto; }
   .resource-reading-head { padding: 24px 20px 16px; }.resource-reading-head h2 { font-size: 22px; }.markdown-preview { padding: 20px; font-size: 13px; }.resource-error { margin: 15px; }
 }
+
+/* RESOURCE-2：多类型资源空间 */
+.resource-head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.resource-file-icon { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; background: #eef2ff; color: #4338ca; font-size: 12px; font-weight: 700; flex: none; }
+.resource-import { position: relative; display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 8px; border: 1px solid #cbd5e1; cursor: pointer; font-size: 13px; }
+.resource-import input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.sheet-scroll { overflow: auto; max-height: 60vh; border: 1px solid #e2e8f0; border-radius: 10px; }
+.resource-sheet { border-collapse: collapse; width: 100%; min-width: 480px; }
+.resource-sheet th, .resource-sheet td { border: 1px solid #e2e8f0; padding: 0; }
+.resource-sheet th { background: #f8fafc; font-weight: 600; }
+.resource-sheet input { width: 100%; min-width: 120px; border: 0; padding: 8px; background: transparent; font: inherit; }
+.resource-sheet input:focus { outline: 2px solid #4338ca; outline-offset: -2px; }
+.sheet-head { display: flex; align-items: center; }
+.sheet-head button { border: 0; background: transparent; color: #94a3b8; cursor: pointer; padding: 0 6px; }
+.resource-sheet tbody th { display: flex; align-items: center; gap: 4px; padding: 0 6px; }
+.resource-sheet tbody th button { border: 0; background: transparent; color: #cbd5e1; cursor: pointer; }
+.resource-file-preview { width: 100%; max-height: 70vh; border: 1px solid #e2e8f0; border-radius: 10px; object-fit: contain; }
+.resource-file-note { color: #64748b; }
