@@ -1,10 +1,12 @@
 """RESOURCE-1：所有文档接口统一校验团队成员。"""
 
 from typing import Annotated
+from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.db import get_db
 from app.deps import CurrentUser, MemberContext
 from app.schemas_document import DocumentCreate, DocumentUpdate
@@ -55,3 +57,42 @@ def delete_document(
 ):
     service.delete_document(db, ctx, user, document_id, version)
     return Response(status_code=204)
+
+
+@router.post("/teams/{team_id}/documents/files", status_code=201)
+def upload_document_file(
+    ctx: MemberContext,
+    user: CurrentUser,
+    db: Db,
+    file: Annotated[UploadFile, File()],
+):
+    """RESOURCE-2：上传文件资源；大小、扩展名、魔数由 service 校验。"""
+    limit = get_settings().max_upload_bytes
+    data = file.file.read(limit + 1)
+    return service.upload_file(db, ctx, user, file.filename, data)
+
+
+@router.get("/teams/{team_id}/documents/{document_id}/download")
+def download_document_file(
+    ctx: MemberContext,
+    user: CurrentUser,
+    db: Db,
+    document_id: int,
+    inline: Annotated[int, Query(ge=0, le=1)] = 0,
+):
+    """RESOURCE-2：下载文件；inline=1 仅对图片/PDF 生效，其余强制附件。"""
+    del user
+    attachment, path, allow_inline = service.file_for_download(
+        db, ctx, document_id, inline=bool(inline)
+    )
+    disposition = "inline" if allow_inline else "attachment"
+    encoded = quote(attachment.filename)
+    return Response(
+        path.read_bytes(),
+        media_type=attachment.mime,
+        headers={
+            "Content-Disposition": f"{disposition}; filename*=UTF-8''{encoded}",
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
