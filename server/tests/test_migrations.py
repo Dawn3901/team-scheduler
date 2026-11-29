@@ -24,6 +24,7 @@ BUSINESS_TABLES = {
     "message_mentions",
     "read_cursors",
     "team_documents",
+    "team_document_files",
 }
 
 AVATAR_COLUMNS = {"avatar_file", "avatar_updated_at"}
@@ -68,7 +69,7 @@ def test_upgrade_head_downgrade_and_upgrade_again(tmp_path: Path) -> None:
     assert {"idx_team_members_user", "idx_team_one_owner"} <= _indexes(db_path, "team_members")
     with sqlite3.connect(db_path) as connection:
         version = connection.execute("SELECT version_num FROM alembic_version").fetchone()
-    assert version == ("d9e3a17c6b42",)
+    assert version == ("f3a7c2e91b54",)
 
     drift = _run_alembic(db_path, "check")
     assert drift.returncode == 0, drift.stdout + drift.stderr
@@ -165,3 +166,35 @@ def test_message_migration_adds_tables_and_note_column(tmp_path: Path) -> None:
     assert not (message_tables & tables)
     assert not (MESSAGE_COLUMNS & columns)
     assert _run_alembic(db_path, "upgrade", "head").returncode == 0
+
+
+def test_resource_kind_column_preserves_existing_markdown(tmp_path: Path) -> None:
+    """RESOURCE-2：加 kind 列后旧文档默认为 markdown，降级可回滚。"""
+    from contextlib import closing
+
+    path = tmp_path / "resource-kind.db"
+    assert _run_alembic(path, "upgrade", "d9e3a17c6b42").returncode == 0
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute("PRAGMA foreign_keys=ON")
+        connection.execute(
+            "INSERT INTO users(id,username,password_hash,display_name,created_at,"
+            "updated_at) VALUES(1,'lin','hash','林','2026-11-01','2026-11-01')"
+        )
+        connection.execute(
+            "INSERT INTO teams(id,name,invite_code,owner_id,created_at,"
+            "updated_at) VALUES(1,'软工','ABCDEFGH',1,'2026-11-01','2026-11-01')"
+        )
+        connection.execute(
+            "INSERT INTO team_documents(id,team_id,title,content,created_by,updated_by,"
+            "version,created_at,updated_at) VALUES(1,1,'纪要','正文',1,1,1,"
+            "'2026-11-01','2026-11-01')"
+        )
+    assert _run_alembic(path, "upgrade", "head").returncode == 0
+    with closing(sqlite3.connect(path)) as connection:
+        assert connection.execute("SELECT kind FROM team_documents").fetchone() == ("markdown",)
+        assert "team_document_files" in _tables(path)
+    assert _run_alembic(path, "downgrade", "d9e3a17c6b42").returncode == 0
+    with closing(sqlite3.connect(path)) as connection:
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(team_documents)")}
+        assert "kind" not in columns
+        assert connection.execute("SELECT title FROM team_documents").fetchone() == ("纪要",)
