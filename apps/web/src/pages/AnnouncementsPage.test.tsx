@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -96,6 +96,32 @@ describe("团队通告（CR-016 / ANNC）", () => {
         pinned: false,
       });
     });
+  });
+
+  it("删除通告走统一确认弹窗，取消时不发请求", async () => {
+    const fetchMock = announcementsFetch({
+      "DELETE /api/v1/announcements/3": () => new Response(null, { status: 204 }),
+    });
+    const user = userEvent.setup();
+
+    renderApp(["/app/teams/1/announcements"]);
+    await screen.findByText("周五例会改期");
+
+    await user.click(screen.getByRole("button", { name: "删除" }));
+    const dialog = await screen.findByRole("dialog", { name: "删除通告" });
+    await user.click(within(dialog).getByRole("button", { name: "取消" }));
+
+    expect(fetchMock.mock.calls.some(([url, init]) =>
+      url === "/api/v1/announcements/3" && init?.method === "DELETE")).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "删除" }));
+    const confirmDialog = await screen.findByRole("dialog", { name: "删除通告" });
+    await user.click(within(confirmDialog).getByRole("button", { name: "删除" }));
+
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some(([url, init]) =>
+        url === "/api/v1/announcements/3" && init?.method === "DELETE")).toBe(true),
+    );
   });
 
   it("编辑通告时按团队时区回显并提交失效时间", async () => {

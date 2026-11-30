@@ -1,6 +1,8 @@
 import { createDocument, DOCUMENT_TITLE_MAX, SHEET_COLUMN_TITLE_MAX, updateDocument, type TeamDocument } from "@teamsync/shared";
 import { useMemo, useState } from "react";
 
+import { friendlyMessage } from "../lib/errors";
+
 import {
   addColumn,
   addRow,
@@ -60,7 +62,7 @@ export default function SpreadsheetEditor({
       setSaved(`已保存 · 版本 ${result.version}`);
       onSaved(result);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "保存失败");
+      setError(friendlyMessage(err));
     } finally {
       setPending(false);
     }

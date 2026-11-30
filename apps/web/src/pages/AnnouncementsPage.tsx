@@ -17,6 +17,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { Avatar } from "../components/Avatar";
+import { useConfirm } from "../components/ConfirmDialog";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { useTeam } from "../hooks/useSession";
 import { useAction } from "../hooks/useWork";
@@ -31,6 +32,7 @@ export default function AnnouncementsPage() {
   const queryClient = useQueryClient();
   const { notify } = useToast();
   const action = useAction();
+  const { confirm, confirmDialog } = useConfirm();
   const [composing, setComposing] = useState(false);
   const [editing, setEditing] = useState<Announcement | null>(null);
   const [receiptsFor, setReceiptsFor] = useState<Announcement | null>(null);
@@ -51,6 +53,13 @@ export default function AnnouncementsPage() {
     await queryClient.invalidateQueries({ queryKey: ["announcements", teamId] });
     await queryClient.invalidateQueries({ queryKey: ["inbox"] });
     await queryClient.invalidateQueries({ queryKey: ["notifications"] });
+  };
+
+  const removeAnnouncement = async (item: Announcement) => {
+    if (!(await confirm({ title: "删除通告", message: `确定删除通告「${item.title}」？`, confirmLabel: "删除", tone: "danger" }))) return;
+    void action.run(() => deleteAnnouncement(item.id))
+      .then(() => { notify("通告已删除", { tone: "success" }); return refresh(); })
+      .catch(() => {});
   };
 
   const ack = useMutation({
@@ -114,8 +123,7 @@ export default function AnnouncementsPage() {
                   <button type="button" className="link-btn" onClick={() => setReceiptsFor(item)}>回执</button>
                   <button type="button" className="link-btn" onClick={() => { setEditing(item); setComposing(true); }}>编辑</button>
                   <button type="button" className="link-btn" disabled={action.pending} onClick={() => {
-                    if (!window.confirm(`确定删除通告「${item.title}」？`)) return;
-                    void action.run(() => deleteAnnouncement(item.id)).then(() => { notify("通告已删除", { tone: "success" }); return refresh(); }).catch(() => {});
+                    void removeAnnouncement(item);
                   }}>删除</button>
                 </span>
               )}
@@ -192,6 +200,7 @@ export default function AnnouncementsPage() {
           <div className="panel-actions"><button type="button" className="btn btn-secondary" onClick={() => setReceiptsFor(null)}>关闭</button></div>
         </section></div>
       )}
+      {confirmDialog}
     </section>
   );
 }

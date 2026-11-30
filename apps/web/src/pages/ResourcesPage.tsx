@@ -3,6 +3,7 @@ import { ApiError, createDocument, deleteDocument, formatTime, getDocument, list
 import { useEffect, useRef, useState } from "react";
 import { Link, useBlocker, useNavigate, useParams } from "react-router-dom";
 import { Icon } from "../components/Icon";
+import { useConfirm } from "../components/ConfirmDialog";
 import FileResourceCard from "../components/FileResourceCard";
 import MarkdownPreview from "../components/MarkdownPreview";
 import SpreadsheetEditor from "../components/SpreadsheetEditor";
@@ -27,6 +28,7 @@ function DocumentEditor({ teamId, doc, isNew, zone }: { teamId: number; doc: Tea
   const [preview, setPreview] = useState(false);
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState(false);
+  const { confirm, confirmDialog } = useConfirm();
   const dirty = editing && (title !== baseline.title || content !== baseline.content);
   const dirtyRef = useRef(dirty);
   useEffect(() => { dirtyRef.current = dirty; }, [dirty]);
@@ -34,9 +36,16 @@ function DocumentEditor({ teamId, doc, isNew, zone }: { teamId: number; doc: Tea
     dirtyRef.current && (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search));
   useEffect(() => {
     if (blocker.state !== "blocked") return;
-    if (window.confirm("文档尚未保存，确定离开并丢弃修改？")) { dirtyRef.current = false; blocker.proceed(); }
-    else blocker.reset();
-  }, [blocker]);
+    void confirm({
+      title: "离开文档",
+      message: "文档尚未保存，确定离开并丢弃修改？",
+      confirmLabel: "离开",
+      tone: "danger",
+    }).then(ok => {
+      if (ok) { dirtyRef.current = false; blocker.proceed(); }
+      else blocker.reset();
+    });
+  }, [blocker, confirm]);
   useEffect(() => {
     const unload = (e: BeforeUnloadEvent) => { if (dirtyRef.current) { e.preventDefault(); e.returnValue = ""; } };
     window.addEventListener("beforeunload", unload);
@@ -63,16 +72,17 @@ function DocumentEditor({ teamId, doc, isNew, zone }: { teamId: number; doc: Tea
   const reset = () => { setBaseline(doc); setTitle(doc.title); setContent(doc.content); setError(""); setConflict(false); setPreview(false); };
   return <section className="resource-document">
     <div className="resource-document-bar"><span className="resource-type"><Icon name="document" /> MARKDOWN</span><span className="resource-status">{dirty ? "● 有未保存的修改" : isNew ? "新文档" : `版本 ${doc.version} · 已保存`}</span></div>
-    {error && <div className="resource-error" role="alert"><p>{error}</p>{conflict && <><p>你的草稿已保留。建议先复制正文，再重新加载，合并后保存。</p><button className="btn btn-secondary" disabled={pending} onClick={async () => { if (!window.confirm("重新加载将丢弃当前未保存修改，确定继续？")) return; try { const latest = await getDocument(teamId, doc.id); client.setQueryData(["team-documents", teamId, "detail", doc.id], latest); setBaseline(latest); setTitle(latest.title); setContent(latest.content); setError(""); setConflict(false); } catch (err) { setError(friendlyMessage(err)); } }}>重新加载最新版本</button></>}</div>}
+    {error && <div className="resource-error" role="alert"><p>{error}</p>{conflict && <><p>你的草稿已保留。建议先复制正文，再重新加载，合并后保存。</p><button className="btn btn-secondary" disabled={pending} onClick={async () => { if (!(await confirm({ title: "重新加载", message: "重新加载将丢弃当前未保存修改，确定继续？", confirmLabel: "重新加载", tone: "danger" }))) return; try { const latest = await getDocument(teamId, doc.id); client.setQueryData(["team-documents", teamId, "detail", doc.id], latest); setBaseline(latest); setTitle(latest.title); setContent(latest.content); setError(""); setConflict(false); } catch (err) { setError(friendlyMessage(err)); } }}>重新加载最新版本</button></>}</div>}
     {editing ? <form onSubmit={e => { e.preventDefault(); setError(""); save.mutate(); }}>
       <label className="resource-title-label">文档标题<input aria-label="文档标题" placeholder="给这份文档起个名字" value={title} maxLength={DOCUMENT_TITLE_MAX} onChange={e => setTitle(e.target.value)} required disabled={pending} /></label>
       <div className="resource-editor-toolbar"><div role="group" aria-label="文档显示模式"><button type="button" aria-pressed={!preview} onClick={() => setPreview(false)}>编辑</button><button type="button" aria-pressed={preview} onClick={() => setPreview(true)}>预览</button></div><span>{countChars(content).toLocaleString()} / {DOCUMENT_CONTENT_MAX.toLocaleString("zh-CN")} 字符</span></div>
       <div className="resource-editor-body">{preview ? <MarkdownPreview content={content} /> : <label className="resource-content-label"><span className="sr-only">Markdown 正文</span><textarea aria-label="Markdown 正文" placeholder={'# 从一个想法开始\n\n记录团队的共识、计划和灵感…\n\n- 支持 Markdown 语法\n- 点击预览查看效果'} value={content} maxLength={DOCUMENT_CONTENT_MAX} onChange={e => setContent(e.target.value)} disabled={pending} spellCheck={false} /></label>}</div>
-      <div className="resource-savebar"><p>团队成员可共同编辑，保存后对团队可见。</p><div><button className="btn btn-secondary" type="button" disabled={pending} onClick={() => { if (dirty && !window.confirm("确定丢弃未保存的修改？")) return; dirtyRef.current = false; if (isNew) navigate(base); else { reset(); setEditing(false); } }}>取消</button><button className="btn btn-primary" disabled={pending || !title.trim()}>{save.isPending ? "保存中…" : "保存文档"}</button></div></div>
+      <div className="resource-savebar"><p>团队成员可共同编辑，保存后对团队可见。</p><div><button className="btn btn-secondary" type="button" disabled={pending} onClick={async () => { if (dirty && !(await confirm({ title: "丢弃修改", message: "确定丢弃未保存的修改？", confirmLabel: "丢弃", tone: "danger" }))) return; dirtyRef.current = false; if (isNew) navigate(base); else { reset(); setEditing(false); } }}>取消</button><button className="btn btn-primary" disabled={pending || !title.trim()}>{save.isPending ? "保存中…" : "保存文档"}</button></div></div>
     </form> : <>
-      <div className="resource-reading-head"><h2>{doc.title}</h2><div className="resource-meta">{doc.creator_name} 创建 · {doc.editor_name} 更新于 {formatTime(doc.updated_at, zone)}</div><div className="resource-read-actions"><button className="btn btn-primary" onClick={() => { reset(); setEditing(true); }}>编辑文档</button>{doc.can_delete && <button className="btn btn-ghost" disabled={pending} onClick={() => { if (window.confirm(`确定删除「${doc.title}」？删除后将无法在资源空间查看。`)) remove.mutate(); }}>删除文档</button>}</div></div>
+      <div className="resource-reading-head"><h2>{doc.title}</h2><div className="resource-meta">{doc.creator_name} 创建 · {doc.editor_name} 更新于 {formatTime(doc.updated_at, zone)}</div><div className="resource-read-actions"><button className="btn btn-primary" onClick={() => { reset(); setEditing(true); }}>编辑文档</button>{doc.can_delete && <button className="btn btn-ghost" disabled={pending} onClick={async () => { if (await confirm({ title: "删除文档", message: `确定删除「${doc.title}」？删除后将无法在资源空间查看。`, confirmLabel: "删除", tone: "danger" })) remove.mutate(); }}>删除文档</button>}</div></div>
       <MarkdownPreview content={doc.content} />
     </>}
+    {confirmDialog}
   </section>;
 }
 export default function ResourcesPage() {

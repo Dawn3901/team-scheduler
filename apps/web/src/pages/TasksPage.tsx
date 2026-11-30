@@ -11,6 +11,7 @@ import { useEscapeKey } from "../hooks/useEscapeKey";
 import { useMe, useTeam } from "../hooks/useSession";
 import { useAction } from "../hooks/useWork";
 import { friendlyMessage } from "../lib/errors";
+import { useConfirm } from "../components/ConfirmDialog";
 import { TASK_PRIORITY_LABELS, TASK_STATUS_LABELS } from "../lib/copy";
 
 export default function TasksPage() {
@@ -24,6 +25,12 @@ export default function TasksPage() {
   const queryClient = useQueryClient();
   const [threadTask, setThreadTask] = useState<Task | null>(null);
   const [blockerFor, setBlockerFor] = useState<Task | null>(null);
+  const { confirm, confirmDialog } = useConfirm();
+
+  const removeTask = async (task: Task) => {
+    if (!(await confirm({ title: "删除任务", message: `确定删除任务「${task.title}」？`, confirmLabel: "删除", tone: "danger" }))) return;
+    void action.run(() => deleteTask(task.id)).catch(() => {});
+  };
   const [blockerText, setBlockerText] = useState("");
   const refreshTasks = async () => {
     await queryClient.invalidateQueries({queryKey: ["tasks", id]});
@@ -77,7 +84,7 @@ export default function TasksPage() {
         {(isAdmin || t.created_by === me?.id || t.assignee_id === me?.id) && (t.waiting_reason
           ? <button className="btn btn-ghost" disabled={action.pending} onClick={() => setBlocker(t, "unblock")}>解除受阻</button>
           : <button className="btn btn-ghost" disabled={action.pending || t.status === "done"} onClick={() => setBlocker(t, "blocker")}>标记受阻</button>)}
-        {(isAdmin || t.created_by === me?.id) && <><button className="btn btn-ghost" onClick={() => setEditing(t)}>编辑</button><button className="btn btn-ghost" disabled={action.pending} onClick={() => {if(window.confirm(`确定删除任务「${t.title}」？`)) void action.run(() => deleteTask(t.id)).catch(() => {});}}>删除</button></>}
+        {(isAdmin || t.created_by === me?.id) && <><button className="btn btn-ghost" onClick={() => setEditing(t)}>编辑</button><button className="btn btn-ghost" disabled={action.pending} onClick={() => void removeTask(t)}>删除</button></>}
       </div>
     </article>)}
     {blockerFor && <div className="modal-backdrop"><section className="work-dialog" role="dialog" aria-modal="true" aria-label="标记受阻">
@@ -103,7 +110,12 @@ export default function TasksPage() {
         void action.run(async () => {
           if(edit) {
             const latest = (await listTasks(id)).items.find(t => t.id === edit.id);
-            if(latest && latest.updated_at !== edit.updated_at && !window.confirm("任务已被他人修改，确定覆盖？")) return;
+            if (latest && latest.updated_at !== edit.updated_at && !(await confirm({
+              title: "覆盖任务修改",
+              message: "任务已被他人修改，确定覆盖？",
+              confirmLabel: "覆盖",
+              tone: "danger",
+            }))) return;
           }
           const data = {title:String(f.get("title")), description:String(f.get("description")), assignee_id:Number(f.get("assignee")), due_at:toUtc(String(f.get("due")), zone), priority:String(f.get("priority")) as Task["priority"], dependency_ids:f.getAll("dependencies").map(Number)};
           const requirement = String(f.get("requirement") || "").trim();
@@ -128,5 +140,6 @@ export default function TasksPage() {
         <div className="panel-actions"><button className="btn btn-primary" disabled={action.pending}>保存任务</button><button type="button" className="btn btn-secondary" onClick={() => setEditing(null)}>取消</button></div>
       </form>
     </section></div>}
+    {confirmDialog}
   </section>;
 }

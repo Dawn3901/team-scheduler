@@ -1,6 +1,8 @@
 import { UPLOAD_MAX_BYTES, uploadDocumentFile, type TeamDocument } from "@teamsync/shared";
 import { useState } from "react";
 
+import { friendlyMessage } from "../lib/errors";
+
 /** 与服务端白名单保持一致：扩展名 + 20 MB 上限（ADR-008）。 */
 const ACCEPT = ".pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.gif,.webp,.txt,.md,.csv";
 const UPLOAD_MAX_MB = UPLOAD_MAX_BYTES / (1024 * 1024);
@@ -26,7 +28,7 @@ export default function UploadFileDialog({
     try {
       onUploaded(await uploadDocumentFile(teamId, file));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "上传失败");
+      setError(friendlyMessage(err));
     } finally {
       setPending(false);
     }

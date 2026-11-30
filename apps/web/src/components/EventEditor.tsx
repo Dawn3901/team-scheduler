@@ -1,5 +1,6 @@
 import { ApiError, createEvent, createEventMessage, getEvent, inviteParticipants, localInput, shiftDate, toUtc, updateEvent, type CalendarEvent, type EventInput, type EventScope, DESCRIPTION_MAX, LOCATION_MAX, NOTE_MAX, TITLE_MAX, type Member } from "@teamsync/shared";
 import { MentionTextarea } from "./MentionTextarea";
+import { useConfirm } from "./ConfirmDialog";
 import { useState } from "react";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { useAction } from "../hooks/useWork";
@@ -12,6 +13,7 @@ export default function EventEditor({teamId, timezone, members, current, initial
 }) {
   const now = useNow();
   const action = useAction();
+  const { confirm, confirmDialog } = useConfirm();
   useEscapeKey(!action.pending, onClose);
   const invitableMembers = members.filter(m => m.user_id !== currentUserId);
   const alreadyInvited = (m: Member) => Boolean(current?.participants.some(p => p.user_id === m.user_id));
@@ -62,7 +64,12 @@ export default function EventEditor({teamId, timezone, members, current, initial
             if(!allDay && startLocal === localInput(current.start_at,timezone)) data.start_at = current.start_at;
             if(!allDay && endLocal === localInput(current.end_at,timezone)) data.end_at = current.end_at;
             const latest = await getEvent(current.id);
-            if(latest.updated_at !== current.updated_at && !window.confirm("活动已被他人修改，确定覆盖？")) return;
+            if (latest.updated_at !== current.updated_at && !(await confirm({
+              title: "覆盖活动修改",
+              message: "活动已被他人修改，确定覆盖？",
+              confirmLabel: "覆盖",
+              tone: "danger",
+            }))) return;
             const {participant_ids, recurrence: _recurrence, ...changes} = data;
             void _recurrence;
             // 开始后的活动仅发送可编辑字段。
@@ -145,5 +152,7 @@ export default function EventEditor({teamId, timezone, members, current, initial
       {!!conflicts.length && <section role="alert" className="conflict-box"><h4>时间冲突</h4>{conflicts.map((c,i) => <p key={i}>{c.display_name}：{c.title || "忙碌"} · {localInput(c.start_at,timezone).replace("T"," ")}</p>)}<button type="button" className="btn btn-danger" disabled={action.pending} onClick={() => {if(retry) void action.run(retry).catch(() => {});}}>仍然{current ? "保存" : "创建"}</button><button type="button" className="btn btn-secondary" onClick={() => {setConflicts([]); setRetry(null);}}>修改时间</button></section>}
       <div className="panel-actions"><button className="btn btn-primary" disabled={action.pending}>保存活动</button><button type="button" className="btn btn-secondary" onClick={onClose}>取消</button></div>
     </form>
-  </section></div>;
+  </section>
+  {confirmDialog}
+</div>;
 }

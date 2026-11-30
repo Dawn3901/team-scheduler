@@ -35,6 +35,46 @@ export function friendlyMessage(error: unknown): string {
       return error.message || "头像只支持 JPG、PNG 或 WebP 图片";
     case "AVATAR_TOO_LARGE":
       return `头像不能超过 ${AVATAR_MAX_BYTES / (1024 * 1024)} MB，请压缩后重试`;
+    case "USERNAME_TAKEN":
+      return "用户名已被使用";
+    case "INVALID_PASSWORD":
+      return error.message || "密码不符合要求";
+    case "INVALID_TIME_RANGE":
+      return error.message || "时间范围不合法";
+    case "EVENT_CANCELLED":
+      return "活动已取消";
+    case "EVENT_ENDED":
+      return "活动已结束";
+    case "EVENT_ALREADY_STARTED":
+      return error.message || "活动已开始，不能再修改时间或地点";
+    case "INVALID_PARTICIPANT":
+      return error.message || "参与者不是当前团队成员";
+    case "INVALID_ASSIGNEE":
+      return error.message || "负责人不是当前团队成员";
+    case "ORGANIZER_CANNOT_DECLINE":
+      return error.message || "组织者不能拒绝活动";
+    case "INVALID_RECURRENCE":
+      return error.message || "重复规则不合法";
+    case "INVALID_DEPENDENCY":
+      return error.message || "前置任务不合法";
+    case "DEPENDENCY_CYCLE":
+      return error.message || "任务依赖形成循环，请调整前置任务";
+    case "TASK_BLOCKED":
+      return error.message || "任务仍被前置任务阻塞";
+    case "DEPENDENCY_IN_USE":
+      return error.message || "仍有任务依赖此任务";
+    case "INVALID_MENTION":
+      return error.message || "只能 @ 当前团队的活跃成员";
+    case "FILE_TOO_LARGE":
+      return error.message || "文件超过大小限制";
+    case "QUOTA_EXCEEDED":
+      return error.message || "团队资源空间已满，请删除不需要的文件";
+    case "UNSUPPORTED_MEDIA_TYPE":
+      return error.message || "不支持的文件类型";
+    case "AI_UNAVAILABLE":
+      return error.message || "AI 服务暂不可用，请稍后重试";
+    case "ABORTED":
+      return "请求已取消";
     case "INTERNAL_ERROR":
       return "服务器开小差了，请稍后重试";
     default:

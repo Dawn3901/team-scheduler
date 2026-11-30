@@ -39,6 +39,21 @@ describe("friendlyMessage", () => {
     );
   });
 
+  it("maps workflow and resource error codes", () => {
+    expect(
+      friendlyMessage(new ApiError(409, "TASK_BLOCKED", "前置任务未完成，不能开始")),
+    ).toBe("前置任务未完成，不能开始");
+    expect(
+      friendlyMessage(new ApiError(413, "FILE_TOO_LARGE", "单个文件不能超过 20 MB")),
+    ).toBe("单个文件不能超过 20 MB");
+    expect(friendlyMessage(new ApiError(503, "AI_UNAVAILABLE", ""))).toBe(
+      "AI 服务暂不可用，请稍后重试",
+    );
+    expect(friendlyMessage(new ApiError(422, "INVALID_RECURRENCE", ""))).toBe(
+      "重复规则不合法",
+    );
+  });
+
   it("hides validation details behind a friendly message", () => {
     expect(friendlyMessage(new ApiError(400, "VALIDATION_ERROR", "请求参数不合法"))).toBe(
       "请检查填写内容",

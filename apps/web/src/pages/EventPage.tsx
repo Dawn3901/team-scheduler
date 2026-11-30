@@ -3,6 +3,7 @@ import { deleteEvent, formatTime, getEvent, listMembers, NOTE_MAX, removePartici
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { BackToCalendar } from "../components/BackToCalendar";
+import { useConfirm } from "../components/ConfirmDialog";
 import EventEditor from "../components/EventEditor";
 import { MessageThread } from "../components/MessageThread";
 import { useMe, useTeam } from "../hooks/useSession";
@@ -25,6 +26,7 @@ export default function EventPage() {
   const members = useQuery({queryKey:["members",teamId], queryFn: () => listMembers(teamId)});
   const team = useTeam(teamId).data; const me = useMe().data; const action = useAction();
   const navigate = useNavigate(); const [editing,setEditing] = useState(false);
+  const { confirm, confirmDialog } = useConfirm();
   const [scope,setScope] = useState<EventScope>("this");
   const [rsvpNote, setRsvpNote] = useState("");
   const queryClient = useQueryClient();
@@ -41,11 +43,11 @@ export default function EventPage() {
   // 只有普通参与者能自己回应；组织者由后端拒绝（ORGANIZER_CANNOT_DECLINE），这里也不给按钮。
   const canRespond = open && Boolean(mine) && !mine?.is_organizer && event.created_by !== me?.id;
 
-  const cancelEvent = () => {
+  const cancelEvent = async () => {
     const hint = event.series_id
       ? `确定取消${({this:"仅本次",future:"本次及以后",all:"整个系列"})[scope]}的活动，并通知参与者？`
       : "确定取消这个活动，并通知参与者？";
-    if (!window.confirm(hint)) return;
+    if (!(await confirm({ title: "取消活动", message: hint, confirmLabel: "取消活动", tone: "danger" }))) return;
     // 合并“取消/删除”后，取消＝软删除 + 通知 + 支持重复系列范围。
     void action.run(async () => {
       await deleteEvent(id, scope);
@@ -96,8 +98,13 @@ export default function EventPage() {
               aria-label={`移除 ${p.display_name} 的邀请`}
               title="移除邀请"
               disabled={action.pending}
-              onClick={() => {
-                if (window.confirm(`确定移除 ${p.display_name} 的邀请？`)) {
+              onClick={async () => {
+                if (await confirm({
+                  title: "移除邀请",
+                  message: `确定移除 ${p.display_name} 的邀请？`,
+                  confirmLabel: "移除",
+                  tone: "danger",
+                })) {
                   void action.run(() => removeParticipant(id, p.user_id)).then(refresh).catch(() => {});
                 }
               }}
@@ -160,5 +167,6 @@ export default function EventPage() {
       />
     </div>
     {editing && <EventEditor teamId={teamId} timezone={zone} members={members.data?.items || []} current={event} currentUserId={me?.id} onClose={() => setEditing(false)} />}
+    {confirmDialog}
   </section>;
 }
