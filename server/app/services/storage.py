@@ -22,6 +22,7 @@ EXTENSION_MIME: dict[str, str] = {
     "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     "png": "image/png",
     "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
     "gif": "image/gif",
     "webp": "image/webp",
     "txt": "text/plain",
@@ -30,7 +31,8 @@ EXTENSION_MIME: dict[str, str] = {
 }
 LEGACY_OFFICE = {"doc", "xls", "ppt"}
 # 只有图片与 PDF 允许内联预览；其他一律附件下载。
-INLINE_EXTENSIONS = {"png", "jpg", "gif", "webp", "pdf"}
+INLINE_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp", "pdf"}
+IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
 MAX_FILENAME = 200
 
 
@@ -107,7 +109,7 @@ def validate_content(data: bytes, extension: str, max_bytes: int) -> None:
         if sniffed != "zip":
             raise ApiError(422, "UNPROCESSABLE_ENTITY", "文件内容与扩展名不一致")
         return
-    if extension in {"png", "jpg", "gif", "webp"}:
+    if extension in IMAGE_EXTENSIONS:
         detected = sniff_full(data)
         if detected is None:
             raise ApiError(
@@ -115,6 +117,12 @@ def validate_content(data: bytes, extension: str, max_bytes: int) -> None:
                 "UNPROCESSABLE_ENTITY",
                 "文件内容不是有效的图片（可能被重命名过），请上传原始图片",
             )
+        # jpg 与 jpeg 是同一格式，允许互换扩展名；其它类型必须与内容一致。
+        actual = detected[0]
+        if "jpg" in {extension, actual} and {extension, actual} <= {"jpg", "jpeg"}:
+            return
+        if actual != extension:
+            raise ApiError(422, "UNPROCESSABLE_ENTITY", "文件内容与扩展名不一致")
         return
     if extension in {"txt", "md", "csv"}:
         # 纯文本没有魔数：拒绝明显的二进制内容（含 NUL 字节）。

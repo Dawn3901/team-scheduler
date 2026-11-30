@@ -213,3 +213,32 @@ def test_download_accepts_token_query_for_image_tags(client, workspace, tmp_path
     assert client.get(f"{url}&token={outsider_token}").status_code == 404
     assert client.get(url).status_code == 401
     assert client.get(f"{url}&token=broken").status_code == 401
+
+
+@pytest.mark.parametrize("filename", ["照片.jpeg", "照片.JPEG", "photo.jpg"])
+def test_jpeg_extensions_preview_inline(client, workspace, tmp_path, monkeypatch, filename):
+    """.jpeg 与 .jpg 同属 JPEG：都能上传并允许内联预览。"""
+    monkeypatch.setattr(get_settings(), "files_dir", str(tmp_path))
+    team, _, owner, member, _ = workspace
+    jpeg = b"\xff\xd8\xff\xe0" + b"0" * 32
+    created = upload(client, team.id, member, filename, jpeg)
+    assert created.status_code == 201, created.text
+    doc = created.json()
+    assert doc["file"]["mime"] == "image/jpeg"
+    assert doc["file"]["inline"] is True
+    response = client.get(
+        f"/api/v1/teams/{team.id}/documents/{doc['id']}/download?inline=1",
+        headers=headers(owner),
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/jpeg"
+    assert response.headers["content-disposition"].startswith("inline")
+
+
+def test_image_extension_must_match_content(client, workspace, tmp_path, monkeypatch):
+    """PNG 内容改成 .jpg 上传要被拒绝，避免预览时 MIME 与内容不符。"""
+    monkeypatch.setattr(get_settings(), "files_dir", str(tmp_path))
+    team, _, _, member, _ = workspace
+    response = upload(client, team.id, member, "伪装.jpg", PNG)
+    assert response.status_code == 422
+    assert response.json()["code"] == "UNPROCESSABLE_ENTITY"

@@ -14,7 +14,7 @@
    - 理由：SQLite BLOB 会让库膨胀、拖慢备份；课程项目不引入对象存储。
    - 备份：`scripts/backup` 已覆盖 `server/data`，需在部署文档确认包含 `files`。
 2. **格式白名单 + 魔数校验**：服务端嗅探真实类型，不信任客户端 `Content-Type`；扩展名与嗅探结果不一致即拒绝。
-   - 允许：`pdf docx xlsx pptx png jpg gif webp txt md csv`。
+   - 允许：`pdf docx xlsx pptx png jpg jpeg gif webp txt md csv`（jpg/jpeg 同格式）。
    - 拒绝并经 415 提示另存为新格式：`doc xls ppt`（旧二进制 OLE 格式）。
 3. **预览边界**：只有图片与 PDF 允许 `Content-Disposition: inline`；其他一律 `attachment`，并统一 `X-Content-Type-Options: nosniff`。这样即使上传了被误判的内容也不会在源站被当作 HTML/SVG 执行。
 4. **路径安全**：磁盘文件名由服务端随机生成（`uuid4().hex`），绝不拼接用户输入；拼接后 `resolve()` 校验仍位于 `files_dir` 内。
