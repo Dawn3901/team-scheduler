@@ -3,6 +3,7 @@ import {
   createEventMessage,
   createTaskMessage,
   formatTime,
+  userTimeZone,
   listEventMessages,
   listTaskMessages,
   markRead,
@@ -15,6 +16,7 @@ import { useState } from "react";
 import { Avatar } from "./Avatar";
 import { MentionTextarea } from "./MentionTextarea";
 import { friendlyMessage } from "../lib/errors";
+import { useTeam } from "../hooks/useSession";
 
 const KIND_LABEL: Record<MessageKind, string> = {
   comment: "讨论",
@@ -56,6 +58,8 @@ export function MessageThread({
   compact = false,
 }: ThreadProps) {
   const queryClient = useQueryClient();
+  const team = useTeam(teamId).data;
+  const zone = team?.timezone || userTimeZone();
   const [body, setBody] = useState("");
   const [kind, setKind] = useState<MessageKind>("comment");
   const [mentions, setMentions] = useState<number[]>([]);
@@ -132,7 +136,7 @@ export function MessageThread({
                 {item.kind !== "comment" && (
                   <span className={`thread-kind kind-${item.kind}`}>{KIND_LABEL[item.kind]}</span>
                 )}
-                <span className="muted">{formatTime(item.created_at, "Asia/Shanghai")}</span>
+                <span className="muted">{formatTime(item.created_at, zone)}</span>
               </div>
               <p className="thread-text">{item.body}</p>
             </div>

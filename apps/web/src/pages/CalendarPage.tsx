@@ -127,7 +127,7 @@ export default function CalendarPage() {
     : view === "week"
       ? `${format(new Date(`${days[0]}T12:00`), "M月d日", {locale:zhCN})} – ${format(new Date(`${days[days.length-1]}T12:00`), "M月d日", {locale:zhCN})}`
       : monthLabel;
-  const todayLabel = format(new Date(), "M月d日 EEEE", {locale:zhCN});
+  const todayLabel = format(new Date(`${today}T12:00`), "M月d日 EEEE", {locale:zhCN});
   const resourceColors = COLORS.memberPalette;
   const resources: MemberResource[] = (members.data?.items || []).map((m, i) => ({ id:m.user_id, title:m.display_name, role:m.role, color:resourceColors[i % resourceColors.length], avatarUrl:m.avatar_url }));
   const personalItems = useMemo<Item[]>(() => myPersonal.map(e => ({

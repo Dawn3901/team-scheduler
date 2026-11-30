@@ -7,12 +7,14 @@ import {
   PAGE_SIZE,
   readAllNotifications,
   readNotification,
+  userTimeZone,
   type Inbox,
   type InboxItem,
 } from "@teamsync/shared";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAction } from "../hooks/useWork";
+import { useMe } from "../hooks/useSession";
 import { friendlyMessage } from "../lib/errors";
 import { groupNotices, groupUnread, type NoticeGroup } from "../lib/noticeGroups";
 
@@ -48,6 +50,7 @@ export default function NotificationsPage() {
   const tab = params.get("tab") === "pending" ? "pending" : "all";
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const zone = useMe().data?.timezone || userTimeZone();
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState("");
   const [offset, setOffset] = useState(0);
@@ -160,10 +163,11 @@ export default function NotificationsPage() {
 
       {tab === "pending" ? (
         <PendingTab inbox={inbox.data} pending={inbox.isPending} error={inbox.isError ? inbox.error : null}
-          busy={opening} message={error} onRetry={() => void inbox.refetch()} onOpen={item => void open(item)} />
+          busy={opening} message={error} zone={zone} onRetry={() => void inbox.refetch()} onOpen={item => void open(item)} />
       ) : (
         <AllTab
           groups={groups}
+          zone={zone}
           pending={notices.isPending}
           error={notices.isError ? notices.error : null}
           total={notices.data?.items.length ?? 0}
@@ -190,6 +194,7 @@ function PendingTab({
   error,
   busy,
   message,
+  zone,
   onRetry,
   onOpen,
 }: {
@@ -198,6 +203,7 @@ function PendingTab({
   error: unknown;
   busy: boolean;
   message: string;
+  zone: string;
   onRetry: () => void;
   onOpen: (item: InboxItem) => void;
 }) {
@@ -238,7 +244,7 @@ function PendingTab({
                 {item.unread && item.unread > 1 ? <span className="notice-count">×{item.unread}</span> : null}
               </span>
               <p className="inbox-content">{primary || "（无正文）"}</p>
-              <span className="muted">{formatTime(item.created_at, "Asia/Shanghai")}</span>
+              <span className="muted">{formatTime(item.created_at, zone)}</span>
             </button>
           );
         })}
@@ -252,6 +258,7 @@ function PendingTab({
 
 function AllTab({
   groups,
+  zone,
   pending,
   error,
   total,
@@ -268,6 +275,7 @@ function AllTab({
   onGoPending,
 }: {
   groups: NoticeGroup[];
+  zone: string;
   pending: boolean;
   error: unknown;
   total: number;
@@ -324,7 +332,7 @@ function AllTab({
             </button>
             <span className="notice-meta">
               <span>
-                {unreadCount ? "未读" : "已读"} · {formatTime(group.latest.created_at, "Asia/Shanghai")}
+                {unreadCount ? "未读" : "已读"} · {formatTime(group.latest.created_at, zone)}
               </span>
               <span className="notice-actions">
                 {group.items.length > 1 && (
@@ -353,7 +361,7 @@ function AllTab({
               <ul className="notice-history" aria-label="同类通知历史">
                 {group.items.map(item => (
                   <li key={item.id} className={item.read_at ? "" : "unread"}>
-                    <span>{formatTime(item.created_at, "Asia/Shanghai")}</span>
+                    <span>{formatTime(item.created_at, zone)}</span>
                     <span>{item.title}</span>
                     <span className="muted">{item.read_at ? "已读" : "未读"}</span>
                   </li>
