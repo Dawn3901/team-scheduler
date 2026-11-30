@@ -205,7 +205,7 @@ export default function CalendarPage() {
 
     <aside className="calendar-side">
       <section className="side-card today-card">
-        <p className="side-eyebrow">今天 · 演示日</p>
+        <p className="side-eyebrow">今天</p>
         <h2>{todayLabel}</h2>
         <p>{visibleEvents.length} 个活动 · {openTasks} 个待办</p>
         <button className="btn btn-sm today-button" onClick={() => setDate(localInput(new Date().toISOString(),zone).slice(0,10))}>查看今日 →</button>

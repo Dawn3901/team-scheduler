@@ -9,6 +9,9 @@ describe("TutorialPage", () => {
     render(<MemoryRouter><TutorialPage /></MemoryRouter>);
 
     expect(screen.getByRole("heading", { name: "5 分钟上手同频" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "讨论与通告" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "资源空间" })).toBeInTheDocument();
+    expect(screen.getByText(/「我的日程」用红=紧急、蓝=活动待回应、绿=正常/)).toBeInTheDocument();
     expect(screen.getByText("蓝色：需要我参加（含我自己的私密活动）")).toBeInTheDocument();
     expect(screen.getByText("绿色：不需要我参加 / 已拒绝")).toBeInTheDocument();
     expect(screen.getByText("灰色：别人的私密活动（只看到忙碌）")).toBeInTheDocument();

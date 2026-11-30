@@ -25,6 +25,14 @@ const steps = [
     text: "任务看板建任务、指派负责人、设截止；截止日会出现在日历。逾期或临近截止会变色并提醒。",
   },
   {
+    title: "讨论与通告",
+    text: "活动、任务和通告里都能讨论并 @ 成员；通告支持置顶、失效时间和“我知道了”回执，发布者能看到谁没确认。",
+  },
+  {
+    title: "资源空间",
+    text: "会议纪要、说明和文件放在团队资源空间：支持 Markdown 文档、轻量表格与文件上传，保存带版本保护。",
+  },
+  {
     title: "通知与三端",
     text: "铃铛看未读通知；桌面端关窗进托盘并弹系统通知；Android 用本地定时通知，点通知打开对应活动/任务。",
   },
@@ -76,6 +84,10 @@ export default function TutorialPage() {
           <Swatch color={CALENDAR_COLORS.taskSoon} label="黄色：3 天内截止" />
           <Swatch color={CALENDAR_COLORS.taskNormal} label="白色：正常 / 已完成" />
         </div>
+        <h3>我的日程</h3>
+        <p className="muted">
+          「我的日程」用红=紧急、蓝=活动待回应、绿=正常；颜色同时配有“已逾期 / 24 小时内 / 待回应”等文字标记。
+        </p>
       </section>
 
       <p className="muted tutorial-version">

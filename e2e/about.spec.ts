@@ -16,8 +16,10 @@ test("侧栏“关于”展示项目介绍与边界", async ({ page }) => {
   await page.getByRole("link", { name: "关于" }).click();
   await expect(page.getByRole("heading", { name: "关于同频" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "共享日历" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "讨论与通告" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "资源空间" })).toBeVisible();
   await expect(page.getByText("蓝：需要我参加")).toBeVisible();
-  await expect(page.getByText("不做 IM、视频会议、附件、评论、多日历。")).toBeVisible();
+  await expect(page.getByText("不做自由聊天频道、私信、视频会议、多日历；讨论只在活动/任务/通告内。")).toBeVisible();
   await expect(page.getByRole("link", { name: "去看新手教程" })).toBeVisible();
   // 版本与构建信息：来自构建期注入，不是运行时猜测。
   await expect(page.getByRole("heading", { name: "版本与构建" })).toBeVisible();
