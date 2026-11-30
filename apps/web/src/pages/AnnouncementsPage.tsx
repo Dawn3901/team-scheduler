@@ -6,6 +6,8 @@ import {
   deleteAnnouncement,
   formatTime,
   listAnnouncements,
+  localInput,
+  toUtc,
   updateAnnouncement,
   type Announcement,
 } from "@teamsync/shared";
@@ -126,12 +128,24 @@ export default function AnnouncementsPage() {
           <form className="work-form" onSubmit={event => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
+            const expires = String(form.get("expires") || "");
+            let expiresAt: string | null = null;
+            if (expires) {
+              try {
+                // 与项目其他 datetime-local 一致：按团队时区解释，而不是浏览器本地时区。
+                expiresAt = toUtc(expires, zone);
+              } catch (err) {
+                // DST 缺失时刻等非法输入：留在弹窗内提示，不要抛到事件处理器外。
+                notify(err instanceof Error ? err.message : "失效时间无效，请重新选择", { tone: "error" });
+                return;
+              }
+            }
             const payload = {
               title: String(form.get("title")),
               body: String(form.get("body")),
               pinned: form.get("pinned") === "on",
               requires_ack: form.get("requires_ack") === "on",
-              expires_at: form.get("expires") ? new Date(String(form.get("expires"))).toISOString() : null,
+              expires_at: expiresAt,
             };
             void action.run(async () => {
               if (editing) await updateAnnouncement(editing.id, payload);
@@ -145,7 +159,7 @@ export default function AnnouncementsPage() {
             <label>正文<textarea name="body" maxLength={2000} defaultValue={editing?.body} required rows={5} /></label>
             <label className="inline-check"><input type="checkbox" name="pinned" defaultChecked={editing?.pinned} />置顶</label>
             <label className="inline-check"><input type="checkbox" name="requires_ack" defaultChecked={editing?.requires_ack ?? true} />需要成员点“我知道了”</label>
-            <label>失效时间（可选）<input type="datetime-local" name="expires" defaultValue={editing?.expires_at ? editing.expires_at.slice(0, 16) : ""} /></label>
+            <label>失效时间（可选）<input type="datetime-local" name="expires" defaultValue={editing?.expires_at ? localInput(editing.expires_at, zone) : ""} /></label>
             <div className="panel-actions">
               <button className="btn btn-primary" disabled={action.pending}>{editing ? "保存" : "发布"}</button>
               <button type="button" className="btn btn-secondary" onClick={() => { setComposing(false); setEditing(null); }}>取消</button>

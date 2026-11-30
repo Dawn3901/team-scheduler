@@ -98,6 +98,32 @@ describe("团队通告（CR-016 / ANNC）", () => {
     });
   });
 
+  it("编辑通告时按团队时区回显并提交失效时间", async () => {
+    const withExpiry = { ...ANNOUNCEMENT, expires_at: "2026-12-01T10:00:00Z" };
+    const fetchMock = announcementsFetch({
+      "GET /api/v1/teams/1/announcements": () =>
+        jsonResponse({ items: [withExpiry], total: 1, unacked_count: 1 }),
+      "PATCH /api/v1/announcements/3": () => jsonResponse(withExpiry),
+    });
+    const user = userEvent.setup();
+
+    renderApp(["/app/teams/1/announcements"]);
+    await screen.findByText("周五例会改期");
+    await user.click(screen.getByRole("button", { name: "编辑" }));
+
+    // UTC 10:00Z 在上海时区应显示为 18:00，而不是直接 slice UTC 字符串。
+    expect(screen.getByLabelText(/失效时间/)).toHaveValue("2026-12-01T18:00");
+
+    await user.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => {
+      const patch = fetchMock.mock.calls.find(
+        ([url, init]) => url === "/api/v1/announcements/3" && init?.method === "PATCH",
+      );
+      expect(patch).toBeTruthy();
+      expect(JSON.parse(String(patch![1]!.body)).expires_at).toBe("2026-12-01T10:00:00.000Z");
+    });
+  });
+
   it("作者可以打开回执名单，看到谁已确认、谁未确认", async () => {
     announcementsFetch({
       "GET /api/v1/announcements/3/receipts": () =>
