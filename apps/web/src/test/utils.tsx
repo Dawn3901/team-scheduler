@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { TeamSummary, UserSummary } from "@teamsync/shared";
 import { cleanup, render } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { vi } from "vitest";
 
 import App from "../App";
@@ -83,11 +83,7 @@ export function renderApp(initialEntries: string[] = ["/app"]) {
   clients.add(queryClient);
   const view = render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={initialEntries}>
-        <ToastProvider>
-          <App />
-        </ToastProvider>
-      </MemoryRouter>
+      <RouterProvider router={createMemoryRouter([{ path: "*", element: <ToastProvider><App /></ToastProvider> }], { initialEntries })} />
     </QueryClientProvider>,
   );
 

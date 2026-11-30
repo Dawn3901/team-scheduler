@@ -16,6 +16,7 @@ import NotificationsPage from "./pages/NotificationsPage";
 import ProfilePage from "./pages/ProfilePage";
 import TutorialPage from "./pages/TutorialPage";
 import AboutPage from "./pages/AboutPage";
+import ResourcesPage from "./pages/ResourcesPage";
 import AnnouncementsPage from "./pages/AnnouncementsPage";
 import PersonalCalendarPage from "./pages/PersonalCalendarPage";
 import TeamSelectPage from "./pages/TeamSelectPage";
@@ -45,6 +46,8 @@ export default function App() {
             <Route path="tasks" element={<TasksPage />} />
             <Route path="members" element={<MembersPage />} />
             <Route path="announcements" element={<AnnouncementsPage />} />
+            <Route path="resources" element={<ResourcesPage />} />
+            <Route path="resources/:documentId" element={<ResourcesPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="events/:eventId" element={<EventPage />} />
           </Route>

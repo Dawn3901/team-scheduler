@@ -202,6 +202,7 @@ test("通知 · 待处理：被 @ 后出现提醒，打开后清零", async ({ b
   await expect(member.locator(".notice-type").filter({ hasText: "有人 @ 你" }).first()).toBeVisible();
   await expect(member.getByText("message.mentioned")).toHaveCount(0);
   await member.getByRole("tab", { name: /待处理/ }).click();
+  await expect(member.getByRole("tab", { name: /待处理/ })).toHaveAttribute("aria-selected", "true");
 
   await member.getByRole("button", { name: /核对日程/ }).click();
   await expect(member.getByRole("heading", { name: "任务看板" })).toBeVisible();

@@ -13,6 +13,8 @@ server/data/*.db
 server/data/*.db-*
 server/data/backups/
 server/data/avatars/
+# RESOURCE-2：团队上传文件（字节随数据库一起备份，不进 Git）
+server/data/files/
 
 # Node
 node_modules/
