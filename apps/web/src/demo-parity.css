@@ -1,35 +1,5 @@
 /* Demo parity theme: layered on top of the existing app styles. */
 
-:root {
-  --bg: #f4f6fb;
-  --surface: #ffffff;
-  --surface-2: #f8fafd;
-  --surface-3: #eef2f9;
-  --ink: #0f172a;
-  --ink-2: #1e293b;
-  --muted: #64748b;
-  --faint: #94a3b8;
-  --line: #e6eaf2;
-  --line-strong: #d8dfeb;
-  --accent: #5b5bd6;
-  --accent-strong: #4f46e5;
-  --accent-soft: #eef0ff;
-  --danger: #e25555;
-  --danger-soft: #fff0ef;
-  --warn: #d97706;
-  --warn-soft: #fff5e6;
-  --teal: #0f9f8f;
-  --teal-soft: #e6f7f4;
-  --green: #16a34a;
-  --coral: #e25555;
-  --sidebar: #0b1220;
-  --sidebar-2: #101a2f;
-  --radius: 18px;
-  --shadow-sm: 0 1px 2px rgb(15 23 42 / 4%);
-  --shadow-md: 0 10px 30px -18px rgb(15 23 42 / 28%), 0 2px 6px rgb(15 23 42 / 4%);
-  --shadow-lg: 0 30px 70px -30px rgb(15 23 42 / 40%), 0 10px 24px -18px rgb(15 23 42 / 24%);
-  --shadow: var(--shadow-lg);
-}
 
 body {
   background: var(--bg);
