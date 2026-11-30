@@ -1,6 +1,6 @@
 import { PAGE_SIZE } from "../limits";
 import type { Paginated } from "../types";
-import { request } from "./client";
+import { apiUrl, request } from "./client";
 
 /** RESOURCE-1/2：资源类型。file 只能通过 uploadDocumentFile 创建。 */
 export type DocumentKind = "markdown" | "spreadsheet" | "file";
@@ -58,5 +58,5 @@ export function documentFileUrl(
 ) {
   const query = new URLSearchParams({ inline: inline ? "1" : "0", v: String(version) });
   if (token) query.set("token", token);
-  return `/api/v1${base(teamId)}/${id}/download?${query}`;
+  return apiUrl(`${base(teamId)}/${id}/download?${query}`);
 }

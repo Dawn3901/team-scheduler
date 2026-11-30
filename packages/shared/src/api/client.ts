@@ -1,6 +1,12 @@
 import type { ApiErrorBody } from "../types";
 
-const DEFAULT_BASE = "/api/v1";
+export const API_BASE = "/api/v1";
+const DEFAULT_BASE = API_BASE;
+
+/** 拼接带 API 前缀的绝对路径（下载/预览等不能走 request() 的场景）。 */
+export function apiUrl(path: string): string {
+  return `${API_BASE}${path}`;
+}
 const DEFAULT_TIMEOUT_MS = 15_000;
 const TOKEN_KEY = "teamsync.token";
 
