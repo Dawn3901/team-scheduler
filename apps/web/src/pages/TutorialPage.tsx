@@ -6,7 +6,7 @@ import { CALENDAR_COLORS, textColorFor } from "../lib/calendarColors";
 const steps = [
   {
     title: "建团队 / 加入团队",
-    text: "创建团队后把 8 位邀请码发给队友；队友注册后输入邀请码加入。Owner 管理角色，Admin 协助管理成员。",
+    text: "创建团队后把 8 位邀请码发给队友；队友注册后输入邀请码加入。Owner 管理角色，管理员协助管理成员。",
   },
   {
     title: "看懂日历颜色",

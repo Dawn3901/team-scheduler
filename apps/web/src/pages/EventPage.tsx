@@ -9,19 +9,13 @@ import { useMe, useTeam } from "../hooks/useSession";
 import { useNow } from "../hooks/useNow";
 import { useAction } from "../hooks/useWork";
 import { friendlyMessage } from "../lib/errors";
-
-const RESPONSE_LABEL: Record<Rsvp, string> = {
-  pending: "待回应",
-  accepted: "接受",
-  tentative: "待定",
-  declined: "拒绝",
-};
+import { RSVP_LABELS } from "../lib/copy";
 
 function ResponseChip({ response, needsConfirmation }: { response: Rsvp; needsConfirmation?: boolean }) {
   if (response === "pending") {
-    return <span className="rsvp-chip pending">{needsConfirmation ? "待重新确认" : "待回应"}</span>;
+    return <span className="rsvp-chip pending">{needsConfirmation ? "待重新确认" : RSVP_LABELS.pending}</span>;
   }
-  return <span className={`rsvp-chip ${response}`}>{RESPONSE_LABEL[response]}</span>;
+  return <span className={`rsvp-chip ${response}`}>{RSVP_LABELS[response]}</span>;
 }
 
 export default function EventPage() {
@@ -84,7 +78,7 @@ export default function EventPage() {
                       setRsvpNote("");
                     }).then(refresh).catch(() => {})}
                   >
-                    {RSP_LABEL[r]}
+                    {RSVP_LABELS[r]}
                   </button>
                 );
               })}
@@ -168,5 +162,3 @@ export default function EventPage() {
     {editing && <EventEditor teamId={teamId} timezone={zone} members={members.data?.items || []} current={event} currentUserId={me?.id} onClose={() => setEditing(false)} />}
   </section>;
 }
-
-const RSP_LABEL = { accepted: "接受", tentative: "待定", declined: "拒绝" } as const;

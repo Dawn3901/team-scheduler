@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { calendarDate, calendarUtc, dateRange, formatTime, getAvailability, listEvents, listMembers, listPersonalEvents, listTasks, localInput, shiftDate, toUtc, type CalendarEvent, type PersonalEvent } from "@teamsync/shared";
+import { calendarDate, calendarUtc, dateRange, formatTime, getAvailability, listEvents, listMembers, listPersonalEvents, listTasks, localInput, shiftDate, toUtc, type CalendarEvent, type PersonalEvent, type TeamRole } from "@teamsync/shared";
 import { format, getDay, parse, startOfWeek } from "date-fns";
 import { zhCN } from "date-fns/locale";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -14,10 +14,11 @@ import { useMe, useTeam } from "../hooks/useSession";
 import { borderColorFor, CALENDAR_COLORS, eventColor, taskColor } from "../lib/calendarColors";
 import { normalizeIso } from "../lib/calendarDedupe";
 import { friendlyMessage } from "../lib/errors";
+import { ROLE_LABELS } from "../lib/copy";
 
 const localizer = dateFnsLocalizer({format,parse,startOfWeek:(d:Date) => startOfWeek(d,{weekStartsOn:1}),getDay,locales:{"zh-CN":zhCN}});
 interface Item { id:string; title:string; label:string; timeLabel:string; start:Date; end:Date; allDay:boolean; color:string; event?:CalendarEvent; taskId?:number; resourceId?:number; personal?:PersonalEvent; }
-interface MemberResource { id:number; title:string; role:string; color:string; avatarUrl?:string | null; }
+interface MemberResource { id:number; title:string; role:TeamRole; color:string; avatarUrl?:string | null; }
 
 function CalendarEventBlock({ event }: { event: Item }) {
   return <span className="cal-event"><strong>{event.label}</strong>{event.timeLabel ? <small>{event.timeLabel}</small> : null}</span>;
@@ -49,7 +50,7 @@ function readCalendarState(teamId:number): Partial<StoredCalendarState> | null {
 }
 
 function MemberResourceHeader({ label, resource }: { label: ReactNode; resource: MemberResource }) {
-  const role = resource.role === "owner" ? "Owner" : resource.role === "admin" ? "Admin" : "成员";
+  const role = ROLE_LABELS[resource.role];
   return <span className="resource-head"><Avatar className="resource-avatar" name={String(label)} color={resource.color} url={resource.avatarUrl} /><span><strong>{label}</strong><small>{role}</small></span></span>;
 }
 
