@@ -46,3 +46,11 @@ export function calendarUtc(date: Date, timezone: string): string {
   const pad = (n: number) => String(n).padStart(2,"0");
   return toUtc(`${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`,timezone);
 }
+/** 用户时区缺失时的兜底：优先浏览器 IANA 时区，再回退到团队默认。 */
+export function userTimeZone(fallback = "Asia/Shanghai"): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || fallback;
+  } catch {
+    return fallback;
+  }
+}

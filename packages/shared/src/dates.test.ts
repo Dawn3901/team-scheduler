@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calendarDate, calendarUtc, dateRange, localInput, shiftDate, toUtc } from "./dates";
+import { calendarDate, calendarUtc, dateRange, localInput, shiftDate, toUtc, userTimeZone } from "./dates";
 
 describe("team timezone", () => {
   it("roundtrips 23:30 across month and year boundaries", () => {
@@ -15,5 +15,25 @@ describe("team timezone", () => {
   it("respects DST and rejects nonexistent wall time", () => {
     expect(toUtc("2026-07-01T09:00","America/New_York")).toBe("2026-07-01T13:00:00.000Z");
     expect(() => toUtc("2026-03-08T02:30","America/New_York")).toThrow("不存在");
+  });
+});
+
+describe("user timezone", () => {
+  it("reads the runtime IANA zone", () => {
+    expect(userTimeZone()).toMatch(/\S/);
+  });
+  it("falls back when Intl cannot provide a zone", () => {
+    const original = Intl.DateTimeFormat;
+    Object.defineProperty(Intl, "DateTimeFormat", {
+      configurable: true,
+      value: () => {
+        throw new Error("no Intl");
+      },
+    });
+    try {
+      expect(userTimeZone("Asia/Shanghai")).toBe("Asia/Shanghai");
+    } finally {
+      Object.defineProperty(Intl, "DateTimeFormat", { configurable: true, value: original });
+    }
   });
 });
