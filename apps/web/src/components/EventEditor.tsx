@@ -1,8 +1,8 @@
 import { ApiError, createEvent, createEventMessage, getEvent, inviteParticipants, localInput, shiftDate, toUtc, updateEvent, type CalendarEvent, type EventInput, type EventScope, DESCRIPTION_MAX, LOCATION_MAX, NOTE_MAX, TITLE_MAX, type Member } from "@teamsync/shared";
 import { MentionTextarea } from "./MentionTextarea";
+import { Modal } from "./Modal";
 import { useConfirm } from "./ConfirmDialog";
 import { useState } from "react";
-import { useEscapeKey } from "../hooks/useEscapeKey";
 import { useAction } from "../hooks/useWork";
 import { useNow } from "../hooks/useNow";
 import { Avatar } from "./Avatar";
@@ -14,7 +14,6 @@ export default function EventEditor({teamId, timezone, members, current, initial
   const now = useNow();
   const action = useAction();
   const { confirm, confirmDialog } = useConfirm();
-  useEscapeKey(!action.pending, onClose);
   const invitableMembers = members.filter(m => m.user_id !== currentUserId);
   const alreadyInvited = (m: Member) => Boolean(current?.participants.some(p => p.user_id === m.user_id));
   const toggleable = invitableMembers.filter(m => !alreadyInvited(m));
@@ -41,8 +40,8 @@ export default function EventEditor({teamId, timezone, members, current, initial
   const [retry, setRetry] = useState<(() => Promise<unknown>) | null>(null);
   const start = localInput(current?.start_at || initial || new Date(now+3600000).toISOString(), timezone);
   const end = localInput(current?.end_at || initialEnd || new Date(Date.parse(initial || new Date().toISOString())+7200000).toISOString(), timezone);
-  return <div className="modal-backdrop"><section className="work-dialog" role="dialog" aria-modal="true" aria-label={current ? "编辑活动" : "新建活动"}>
-    <h3>{current ? "编辑活动" : "新建活动"}</h3>
+  return <>
+    <Modal title={current ? "编辑活动" : "新建活动"} onClose={onClose}>
     {started && <p className="event-edit-hint">活动已开始，按规则不能修改开始/结束时间与地点；标题、描述、可见性仍可编辑。</p>}
     <form className="work-form" onSubmit={e => {
       e.preventDefault(); const f = new FormData(e.currentTarget);
@@ -152,7 +151,7 @@ export default function EventEditor({teamId, timezone, members, current, initial
       {!!conflicts.length && <section role="alert" className="conflict-box"><h4>时间冲突</h4>{conflicts.map((c,i) => <p key={i}>{c.display_name}：{c.title || "忙碌"} · {localInput(c.start_at,timezone).replace("T"," ")}</p>)}<button type="button" className="btn btn-danger" disabled={action.pending} onClick={() => {if(retry) void action.run(retry).catch(() => {});}}>仍然{current ? "保存" : "创建"}</button><button type="button" className="btn btn-secondary" onClick={() => {setConflicts([]); setRetry(null);}}>修改时间</button></section>}
       <div className="panel-actions"><button className="btn btn-primary" disabled={action.pending}>保存活动</button><button type="button" className="btn btn-secondary" onClick={onClose}>取消</button></div>
     </form>
-  </section>
-  {confirmDialog}
-</div>;
+    </Modal>
+    {confirmDialog}
+  </>;
 }

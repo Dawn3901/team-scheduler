@@ -17,8 +17,8 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { Avatar } from "../components/Avatar";
+import { Modal } from "../components/Modal";
 import { useConfirm } from "../components/ConfirmDialog";
-import { useEscapeKey } from "../hooks/useEscapeKey";
 import { useTeam } from "../hooks/useSession";
 import { useAction } from "../hooks/useWork";
 import { friendlyMessage } from "../lib/errors";
@@ -37,7 +37,6 @@ export default function AnnouncementsPage() {
   const [editing, setEditing] = useState<Announcement | null>(null);
   const [receiptsFor, setReceiptsFor] = useState<Announcement | null>(null);
   const [error, setError] = useState("");
-  useEscapeKey(Boolean(composing || receiptsFor), () => { setComposing(false); setReceiptsFor(null); });
 
   const query = useQuery({
     queryKey: ["announcements", teamId],
@@ -133,8 +132,10 @@ export default function AnnouncementsPage() {
       </div>
 
       {composing && (
-        <div className="modal-backdrop"><section className="work-dialog" role="dialog" aria-modal="true" aria-label={editing ? "编辑通告" : "发布通告"}>
-          <h3>{editing ? "编辑通告" : "发布通告"}</h3>
+        <Modal
+          title={editing ? "编辑通告" : "发布通告"}
+          onClose={() => { setComposing(false); setEditing(null); }}
+        >
           <form className="work-form" onSubmit={event => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
@@ -175,12 +176,15 @@ export default function AnnouncementsPage() {
               <button type="button" className="btn btn-secondary" onClick={() => { setComposing(false); setEditing(null); }}>取消</button>
             </div>
           </form>
-        </section></div>
+        </Modal>
       )}
 
       {receiptsFor && (
-        <div className="modal-backdrop"><section className="work-dialog" role="dialog" aria-modal="true" aria-label="回执名单">
-          <h3>回执：{receiptsFor.title}</h3>
+        <Modal
+          title={`回执：${receiptsFor.title}`}
+          ariaLabel="回执名单"
+          onClose={() => setReceiptsFor(null)}
+        >
           {receipts.isPending && <p>加载中…</p>}
           {receipts.isError && <p role="alert">{friendlyMessage(receipts.error)}</p>}
           {receipts.data && (
@@ -198,7 +202,7 @@ export default function AnnouncementsPage() {
             </>
           )}
           <div className="panel-actions"><button type="button" className="btn btn-secondary" onClick={() => setReceiptsFor(null)}>关闭</button></div>
-        </section></div>
+        </Modal>
       )}
       {confirmDialog}
     </section>

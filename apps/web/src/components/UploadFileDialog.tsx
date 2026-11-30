@@ -2,6 +2,7 @@ import { UPLOAD_MAX_BYTES, uploadDocumentFile, type TeamDocument } from "@teamsy
 import { useState } from "react";
 
 import { friendlyMessage } from "../lib/errors";
+import { Modal } from "./Modal";
 
 /** 与服务端白名单保持一致：扩展名 + 20 MB 上限（ADR-008）。 */
 const ACCEPT = ".pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.gif,.webp,.txt,.md,.csv";
@@ -35,9 +36,7 @@ export default function UploadFileDialog({
   };
 
   return (
-    <div className="modal-backdrop" role="presentation">
-      <section className="work-dialog" role="dialog" aria-modal="true" aria-label="上传文件">
-        <h3>上传文件</h3>
+    <Modal title="上传文件" onClose={onClose}>
         <p className="muted">支持 PDF、Word/Excel/PPT（新格式）、图片与文本；单个文件最大 {UPLOAD_MAX_MB} MB。</p>
         <label className="resource-import">
           选择文件
@@ -56,7 +55,6 @@ export default function UploadFileDialog({
           </button>
           <button className="btn btn-secondary" type="button" onClick={onClose} disabled={pending}>取消</button>
         </div>
-      </section>
-    </div>
+    </Modal>
   );
 }

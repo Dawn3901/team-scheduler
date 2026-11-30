@@ -1,6 +1,6 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 
-import { useEscapeKey } from "../hooks/useEscapeKey";
+import { Modal } from "./Modal";
 
 export interface ConfirmOptions {
   title?: string;
@@ -20,6 +20,7 @@ interface ConfirmRequest extends ConfirmOptions {
  */
 export function useConfirm() {
   const [request, setRequest] = useState<ConfirmRequest | null>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
 
   const confirm = useCallback(
     (options: ConfirmOptions) =>
@@ -38,32 +39,28 @@ export function useConfirm() {
     [request],
   );
 
-  useEscapeKey(Boolean(request), () => settle(false));
-
   const confirmDialog = request ? (
-    <div className="modal-backdrop">
-      <section
-        className="work-dialog confirm-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-label={request.title ?? "确认操作"}
-      >
-        <h3>{request.title ?? "确认操作"}</h3>
-        <p>{request.message}</p>
-        <div className="panel-actions">
-          <button
-            type="button"
-            className={request.tone === "danger" ? "btn btn-danger" : "btn btn-primary"}
-            onClick={() => settle(true)}
-          >
-            {request.confirmLabel ?? "确定"}
-          </button>
-          <button type="button" className="btn btn-secondary" autoFocus onClick={() => settle(false)}>
-            {request.cancelLabel ?? "取消"}
-          </button>
-        </div>
-      </section>
-    </div>
+    <Modal
+      title={request.title ?? "确认操作"}
+      ariaLabel={request.title ?? "确认操作"}
+      onClose={() => settle(false)}
+      className="confirm-dialog"
+      initialFocusRef={cancelRef}
+    >
+      <p>{request.message}</p>
+      <div className="panel-actions">
+        <button
+          type="button"
+          className={request.tone === "danger" ? "btn btn-danger" : "btn btn-primary"}
+          onClick={() => settle(true)}
+        >
+          {request.confirmLabel ?? "确定"}
+        </button>
+        <button ref={cancelRef} type="button" className="btn btn-secondary" onClick={() => settle(false)}>
+          {request.cancelLabel ?? "取消"}
+        </button>
+      </div>
+    </Modal>
   ) : null;
 
   return { confirm, confirmDialog };

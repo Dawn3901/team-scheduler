@@ -11,8 +11,8 @@ import {
 } from "@teamsync/shared";
 import { useState } from "react";
 
-import { useEscapeKey } from "../hooks/useEscapeKey";
 import { useAction } from "../hooks/useWork";
+import { Modal } from "./Modal";
 
 /** 个人日程编辑弹窗（CR-013）：已移除“参与团队忙闲”开关，默认 share_busy=true。 */
 export default function PersonalEventDialog({
@@ -31,7 +31,6 @@ export default function PersonalEventDialog({
   onSaved: () => void | Promise<void>;
 }) {
   const action = useAction();
-  useEscapeKey(!action.pending, onClose);
   const [defaults] = useState(() => {
     const start = initialStart ?? new Date().toISOString();
     const end = initialEnd ?? new Date(Date.parse(start) + 3600000).toISOString();
@@ -39,14 +38,7 @@ export default function PersonalEventDialog({
   });
 
   return (
-    <div className="modal-backdrop">
-      <section
-        className="work-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-label={event ? "编辑个人事件" : "新建个人事件"}
-      >
-        <h3>{event ? "编辑个人事件" : "新建个人事件"}</h3>
+    <Modal title={event ? "编辑个人事件" : "新建个人事件"} onClose={onClose}>
         <form
           className="work-form"
           onSubmit={submitEvent => {
@@ -122,7 +114,6 @@ export default function PersonalEventDialog({
             </button>
           </div>
         </form>
-      </section>
-    </div>
+    </Modal>
   );
 }

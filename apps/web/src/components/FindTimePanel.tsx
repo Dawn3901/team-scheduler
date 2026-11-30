@@ -1,6 +1,7 @@
 import { formatTime, shiftDate, suggestTimes, toUtc, type Member, type TimeSuggestion } from "@teamsync/shared";
 import { useState } from "react";
 import { useAction } from "../hooks/useWork";
+import { Modal } from "./Modal";
 
 export default function FindTimePanel({teamId, timezone, date, members, onSelect, onClose}: {
   teamId:number; timezone:string; date:string; members:Member[];
@@ -9,8 +10,8 @@ export default function FindTimePanel({teamId, timezone, date, members, onSelect
   const action = useAction();
   const [results, setResults] = useState<TimeSuggestion[] | null>(null);
   const [chosen, setChosen] = useState<number[]>([]);
-  return <div className="modal-backdrop"><section className="work-dialog" role="dialog" aria-modal="true" aria-label="智能找空闲">
-    <h3>智能找空闲</h3><p className="muted">必到成员全部空闲才推荐；可选成员出席越多，评分越高。时间按 {timezone}。</p>
+  return <Modal title="智能找空闲" onClose={onClose}>
+    <p className="muted">必到成员全部空闲才推荐；可选成员出席越多，评分越高。时间按 {timezone}。</p>
     <form className="work-form" onSubmit={e => {
       e.preventDefault(); const f = new FormData(e.currentTarget);
       const selected = members.filter(m => f.get(`member-${m.user_id}`) !== "exclude");
@@ -35,5 +36,5 @@ export default function FindTimePanel({teamId, timezone, date, members, onSelect
     {results?.length === 0 && <p role="status">没有满足条件的时段，请调整日期、时长或必到成员。</p>}
     {results?.map(slot => <article className="suggestion-card" key={slot.start_at}><strong>{formatTime(slot.start_at,timezone)} — {formatTime(slot.end_at,timezone)}</strong><p>评分 {Math.round(slot.score*100)} · {slot.reasons.join("；")}</p><p>可参加：{members.filter(m => slot.available_member_ids.includes(m.user_id)).map(m => m.display_name).join("、")}</p>{slot.missing_optional_ids.length > 0 && <p>可选成员忙碌：{members.filter(m => slot.missing_optional_ids.includes(m.user_id)).map(m => m.display_name).join("、")}</p>}<button className="btn btn-secondary" onClick={() => onSelect(slot,chosen)}>用此时段创建活动</button></article>)}
     <button className="btn btn-ghost" onClick={onClose}>关闭找空闲</button>
-  </section></div>;
+  </Modal>;
 }

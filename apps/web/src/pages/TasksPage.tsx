@@ -7,11 +7,11 @@ import { useState } from "react";
 import { useLocation, useParams, useSearchParams } from "react-router-dom";
 import { BackToCalendar } from "../components/BackToCalendar";
 import { MessageThread } from "../components/MessageThread";
-import { useEscapeKey } from "../hooks/useEscapeKey";
 import { useMe, useTeam } from "../hooks/useSession";
 import { useAction } from "../hooks/useWork";
 import { friendlyMessage } from "../lib/errors";
 import { useConfirm } from "../components/ConfirmDialog";
+import { Modal } from "../components/Modal";
 import { TASK_PRIORITY_LABELS, TASK_STATUS_LABELS } from "../lib/copy";
 
 export default function TasksPage() {
@@ -50,7 +50,6 @@ export default function TasksPage() {
   const allTasks = useQuery({queryKey:["tasks",id],queryFn:() => listTasks(id)});
   const members = useQuery({queryKey: ["members", id], queryFn: () => listMembers(id)});
   const action = useAction();
-  useEscapeKey(Boolean(editing) && !action.pending, () => setEditing(null));
   const edit = editing && editing !== "new" ? editing : null;
   const isAdmin = team?.my_role === "owner" || team?.my_role === "admin";
   return <section className="panel tasks-panel">
@@ -87,8 +86,7 @@ export default function TasksPage() {
         {(isAdmin || t.created_by === me?.id) && <><button className="btn btn-ghost" onClick={() => setEditing(t)}>编辑</button><button className="btn btn-ghost" disabled={action.pending} onClick={() => void removeTask(t)}>删除</button></>}
       </div>
     </article>)}
-    {blockerFor && <div className="modal-backdrop"><section className="work-dialog" role="dialog" aria-modal="true" aria-label="标记受阻">
-      <h3>标记受阻</h3>
+    {blockerFor && <Modal title="标记受阻" onClose={() => setBlockerFor(null)}>
       <form className="work-form" onSubmit={e => {
         e.preventDefault();
         if (!blockerText.trim()) return;
@@ -98,13 +96,12 @@ export default function TasksPage() {
         <p className="muted">受阻原因会显示在任务卡片上，解除后自动收起。</p>
         <div className="panel-actions"><button className="btn btn-primary" disabled={action.pending || !blockerText.trim()}>保存</button><button type="button" className="btn btn-secondary" onClick={() => setBlockerFor(null)}>取消</button></div>
       </form>
-    </section></div>}
-    {threadTask && <div className="modal-backdrop"><section className="work-dialog thread-dialog" role="dialog" aria-modal="true" aria-label={`${threadTask.title} 讨论`}>
-      <h3>{threadTask.title}</h3>
+    </Modal>}
+    {threadTask && <Modal title={threadTask.title} ariaLabel={`${threadTask.title} 讨论`} className="thread-dialog" onClose={() => setThreadTask(null)}>
       <MessageThread target="task" targetId={threadTask.id} teamId={id} members={members.data?.items || []} currentUserId={me?.id} title="任务讨论" compact />
       <div className="panel-actions"><button type="button" className="btn btn-secondary" onClick={() => setThreadTask(null)}>关闭</button></div>
-    </section></div>}
-    {editing && <div className="modal-backdrop"><section className="work-dialog" role="dialog" aria-modal="true" aria-label={edit ? "编辑任务" : "新建任务"}><h3>{edit ? "编辑任务" : "新建任务"}</h3>
+    </Modal>}
+    {editing && <Modal title={edit ? "编辑任务" : "新建任务"} onClose={() => { if (!action.pending) setEditing(null); }}>
       <form className="work-form" onSubmit={e => {
         e.preventDefault(); const f = new FormData(e.currentTarget);
         void action.run(async () => {
@@ -139,7 +136,7 @@ export default function TasksPage() {
         <fieldset><legend>前置任务（全部完成后才能开始本任务）</legend>{allTasks.data?.items.filter(t => t.id !== edit?.id).map(t => <label key={t.id}><input type="checkbox" name="dependencies" value={t.id} defaultChecked={edit?.dependency_ids?.includes(t.id)} />{t.title} · {t.status === "done" ? TASK_STATUS_LABELS.done : "未完成"}</label>)}{allTasks.data?.items.length === 0 && <p>暂无可选前置任务</p>}</fieldset>
         <div className="panel-actions"><button className="btn btn-primary" disabled={action.pending}>保存任务</button><button type="button" className="btn btn-secondary" onClick={() => setEditing(null)}>取消</button></div>
       </form>
-    </section></div>}
+    </Modal>}
     {confirmDialog}
   </section>;
 }
