@@ -16,6 +16,24 @@ class PersonalEventCreate(BaseModel):
     share_busy: bool = True
 
 
+class PersonalEventOut(BaseModel):
+    id: int
+    title: str
+    description: str | None = None
+    start_at: str
+    end_at: str
+    all_day: bool
+    location: str | None = None
+    color: str | None = None
+    share_busy: bool
+    updated_at: str
+
+
+class PersonalEventListOut(BaseModel):
+    items: list[PersonalEventOut]
+    total: int
+
+
 class PersonalEventPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     title: str | None = None

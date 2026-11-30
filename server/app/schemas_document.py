@@ -1,6 +1,38 @@
 """RESOURCE-1/2：团队文档输入，业务长度校验在 service。"""
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
+
+
+class DocumentFileOut(BaseModel):
+    filename: str
+    mime: str
+    size: int
+    inline: bool
+
+
+class DocumentOut(BaseModel):
+    id: int
+    team_id: int
+    kind: Literal["markdown", "spreadsheet", "file"]
+    title: str
+    excerpt: str
+    content: str | None = None
+    created_by: int
+    updated_by: int
+    creator_name: str
+    editor_name: str
+    version: int
+    created_at: str
+    updated_at: str
+    can_delete: bool
+    file: DocumentFileOut | None = None
+
+
+class DocumentListOut(BaseModel):
+    items: list[DocumentOut]
+    total: int
 
 
 class DocumentCreate(BaseModel):

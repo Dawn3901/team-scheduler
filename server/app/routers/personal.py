@@ -10,7 +10,12 @@ from app.constants import TASK_HORIZON_DAYS
 from app.db import get_db
 from app.deps import CurrentUser
 from app.models import now_utc
-from app.schemas_personal import PersonalEventCreate, PersonalEventPatch
+from app.schemas_personal import (
+    PersonalEventCreate,
+    PersonalEventListOut,
+    PersonalEventOut,
+    PersonalEventPatch,
+)
 from app.services import personal
 from app.services.agenda import agenda
 from app.services.my_tasks import my_tasks
@@ -24,18 +29,18 @@ To = Annotated[datetime, Query(alias="to")]
 Db = Annotated[Session, Depends(get_db)]
 
 
-@router.get("/me/calendar")
+@router.get("/me/calendar", response_model=PersonalEventListOut)
 def calendar(user: CurrentUser, db: Db, start: From, end: To):
     items = personal.list_range(db, user, start, end)
     return {"items": [personal.event_out(e) for e in items], "total": len(items)}
 
 
-@router.post("/me/events", status_code=201)
+@router.post("/me/events", status_code=201, response_model=PersonalEventOut)
 def create_event(user: CurrentUser, db: Db, payload: PersonalEventCreate):
     return personal.event_out(personal.create(db, user, payload))
 
 
-@router.patch("/me/events/{event_id}")
+@router.patch("/me/events/{event_id}", response_model=PersonalEventOut)
 def patch_event(event_id: int, user: CurrentUser, db: Db, payload: PersonalEventPatch):
     event = personal.get_owned(db, event_id, user)
     return personal.event_out(personal.patch(db, event, user, payload))
