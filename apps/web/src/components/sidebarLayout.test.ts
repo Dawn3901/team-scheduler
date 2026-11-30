@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import demoParityCss from "../demo-parity.css?raw";
+import appCss from "../app.css?raw";
 import aiAssistantCss from "./AiAssistant.css?raw";
 
 /**
@@ -8,7 +8,7 @@ import aiAssistantCss from "./AiAssistant.css?raw";
  * 不能溢出到 .app-shell 的白底（用户 2026-11-16 反馈截图）。
  * happy-dom 不做排版，这里直接校验样式声明，Playwright 再做真实截图回归。
  */
-const css = demoParityCss;
+const css = appCss;
 const aiCss = aiAssistantCss;
 
 function block(source: string, selector: string): string {
@@ -35,10 +35,15 @@ describe("侧栏滚动与层级", () => {
     expect(rule(".sidebar-user")).toMatch(/position:\s*sticky/);
   });
 
-  it("AI 助手不与侧栏重叠", () => {
-    // 助手按视口定位，层级高于侧栏；夹紧逻辑保证不出视口，也不压住导航。
+  it("AI 助手在侧栏之上、弹窗遮罩之下", () => {
+    // 助手按视口定位；层级高于侧栏，但不能盖住弹窗遮罩，否则弹窗打开时仍可操作 AI。
     const widget = block(aiCss, ".ai-widget");
     expect(widget).toMatch(/position:\s*fixed/);
-    expect(Number(/z-index:\s*(\d+)/.exec(widget)?.[1])).toBeGreaterThan(Number(/z-index:\s*(\d+)/.exec(rule(".app-sidebar"))?.[1]));
+    expect(widget).toContain("z-index: var(--z-ai)");
+    expect(rule(".app-sidebar")).toContain("z-index: var(--z-sidebar)");
+
+    const token = (name: string) => Number(new RegExp(`--${name}:\\s*(\\d+)`).exec(appCss)?.[1]);
+    expect(token("z-ai")).toBeGreaterThan(token("z-sidebar"));
+    expect(token("z-ai")).toBeLessThan(token("z-modal"));
   });
 });
