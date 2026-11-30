@@ -8,6 +8,12 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
+from app.constants import (
+    DESCRIPTION_MAX,
+    EVENT_LOCATION_MAX,
+    NOTE_MAX,
+    TITLE_MAX,
+)
 from app.deps import TeamContext, require_member
 from app.errors import ApiError
 from app.models import Event, EventParticipant, Notification, Task, TeamMember, User, now_utc
@@ -314,9 +320,9 @@ def conflicts(
 
 
 def validate_event(data: dict, timezone: str) -> None:
-    data["title"] = text_value(data["title"], 100, True)
-    data["description"] = text_value(data.get("description"), 2000)
-    data["location"] = text_value(data.get("location"), 2000)
+    data["title"] = text_value(data["title"], TITLE_MAX, True)
+    data["description"] = text_value(data.get("description"), DESCRIPTION_MAX)
+    data["location"] = text_value(data.get("location"), EVENT_LOCATION_MAX)
     start, end = aware_input(data["start_at"]), aware_input(data["end_at"])
     if end <= start:
         raise ApiError(422, "INVALID_TIME_RANGE", "结束时间必须晚于开始时间")
@@ -473,7 +479,7 @@ def invite(
     can_edit(event, ctx, user.id)
     ensure_open(event)
     validate_ids(db, event.team_id, set(ids), "INVALID_PARTICIPANT")
-    clean_note = text_value(note, 500) if note is not None else None
+    clean_note = text_value(note, NOTE_MAX) if note is not None else None
     for uid in set(ids):
         old = db.scalar(
             select(EventParticipant).where(
@@ -537,7 +543,7 @@ def rsvp(
     if p.is_organizer and response != "accepted":
         raise ApiError(422, "ORGANIZER_CANNOT_DECLINE", "组织者请取消活动")
     if note is not None:
-        p.note = text_value(note, 500)
+        p.note = text_value(note, NOTE_MAX)
     p.response, p.responded_at = response, now_utc()
     p.needs_confirmation = False
     db.commit()
@@ -573,8 +579,8 @@ def task_out(db: Session, task: Task) -> dict:
 def create_task(db: Session, ctx: TeamContext, user: User, payload: TaskCreate) -> dict:
     validate_ids(db, ctx.team.id, {payload.assignee_id}, "INVALID_ASSIGNEE")
     data = payload.model_dump(exclude={"dependency_ids"})
-    data["title"] = text_value(data["title"], 100, True)
-    data["description"] = text_value(data["description"], 2000)
+    data["title"] = text_value(data["title"], TITLE_MAX, True)
+    data["description"] = text_value(data["description"], DESCRIPTION_MAX)
     data["due_at"] = aware_input(data["due_at"])
     task = Task(team_id=ctx.team.id, created_by=user.id, **data)
     db.add(task)
@@ -624,9 +630,9 @@ def patch_task(db: Session, task: Task, ctx: TeamContext, user: User, payload: T
                 key=coalesce_key("task.assigned", task.id, changes["assignee_id"]),
             )
     if "title" in changes:
-        changes["title"] = text_value(changes["title"], 100, True)
+        changes["title"] = text_value(changes["title"], TITLE_MAX, True)
     if "description" in changes:
-        changes["description"] = text_value(changes["description"], 2000)
+        changes["description"] = text_value(changes["description"], DESCRIPTION_MAX)
     if "due_at" in changes:
         changes["due_at"] = aware_input(changes["due_at"])
     if "status" in changes:

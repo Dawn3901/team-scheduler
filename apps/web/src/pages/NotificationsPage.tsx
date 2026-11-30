@@ -4,6 +4,7 @@ import {
   formatTime,
   listNotifications,
   markRead,
+  PAGE_SIZE,
   readAllNotifications,
   readNotification,
   type Inbox,
@@ -367,16 +368,16 @@ function AllTab({
           type="button"
           className="btn btn-secondary"
           disabled={offset === 0}
-          onClick={() => onOffset(offset - 20)}
+          onClick={() => onOffset(offset - PAGE_SIZE)}
         >
           上一页
         </button>
-        <span className="muted">{Math.floor(offset / 20) + 1} / {Math.max(1, Math.ceil(pageTotal / 20))}</span>
+        <span className="muted">{Math.floor(offset / PAGE_SIZE) + 1} / {Math.max(1, Math.ceil(pageTotal / PAGE_SIZE))}</span>
         <button
           type="button"
           className="btn btn-secondary"
-          disabled={offset + 20 >= pageTotal}
-          onClick={() => onOffset(offset + 20)}
+          disabled={offset + PAGE_SIZE >= pageTotal}
+          onClick={() => onOffset(offset + PAGE_SIZE)}
         >
           下一页
         </button>

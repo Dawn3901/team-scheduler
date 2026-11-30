@@ -1,5 +1,7 @@
 import type { PersonalEvent } from "@teamsync/shared";
 
+import { COLORS, URGENCY } from "./tokens";
+
 /**
  * CR-013：个人日历条目与颜色（红=紧急、蓝=活动待回应、绿=正常、灰=完成）。
  * 阈值集中在这里，日历与任务清单共用，避免两套口径。
@@ -42,16 +44,16 @@ export interface AgendaResponse {
 }
 
 export const PERSONAL_COLORS = {
-  urgent: "#dc2626",
-  pending: "#2563eb",
-  normal: "#16a34a",
-  done: "#94a3b8",
+  urgent: COLORS.urgent,
+  pending: COLORS.info,
+  normal: COLORS.normal,
+  done: COLORS.done,
 } as const;
 
 /** 个人事件：进行中或 2 小时内开始算紧急。 */
-export const PERSONAL_EVENT_URGENT_MS = 2 * 60 * 60 * 1000;
+export const PERSONAL_EVENT_URGENT_MS = URGENCY.personalEventUrgentMs;
 /** 任务：24 小时内截止算紧急。 */
-export const TASK_URGENT_MS = 24 * 60 * 60 * 1000;
+export const TASK_URGENT_MS = URGENCY.taskUrgentMs;
 
 export function personalEventUrgency(
   event: Pick<AgendaEvent, "start_at" | "end_at">,

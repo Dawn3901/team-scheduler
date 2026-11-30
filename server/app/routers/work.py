@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.constants import AVAILABILITY_RANGE_DAYS, NOTE_MAX, RANGE_MAX_DAYS
 from app.db import get_db
 from app.deps import CurrentUser, MemberContext
 from app.errors import ApiError
@@ -51,7 +52,7 @@ def list_events(
     limit: Limit = 20,
     offset: Offset = 0,
 ):
-    start, end = service.validate_range(start, end, 92)
+    start, end = service.validate_range(start, end, RANGE_MAX_DAYS)
     ids = ids_query(member_ids)
     events = db.scalars(
         select(Event)
@@ -148,7 +149,7 @@ def update_participant_note(
     )
     if person is None:
         raise ApiError(404, "NOT_FOUND", "参与者不存在")
-    person.note = service.text_value(payload.note, 500) if payload.note else None
+    person.note = service.text_value(payload.note, NOTE_MAX) if payload.note else None
     db.commit()
     return service.participant_out(
         db, person, viewer_id=user.id, can_manage=service.manages_event(event, db, user.id)
@@ -165,7 +166,7 @@ def rsvp(event_id: int, user: CurrentUser, db: Db, payload: RsvpRequest):
 def availability(
     ctx: MemberContext, user: CurrentUser, db: Db, start: From, end: To, user_ids: str | None = None
 ):
-    start, end = service.validate_range(start, end, 31)
+    start, end = service.validate_range(start, end, AVAILABILITY_RANGE_DAYS)
     ids = ids_query(user_ids) or service.active_ids(db, ctx.team.id)
     service.validate_ids(db, ctx.team.id, ids, "INVALID_PARTICIPANT")
     members = []

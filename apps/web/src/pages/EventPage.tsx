@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { deleteEvent, formatTime, getEvent, listMembers, removeParticipant, respond, type EventScope, type Participant, type Rsvp } from "@teamsync/shared";
+import { deleteEvent, formatTime, getEvent, listMembers, NOTE_MAX, removeParticipant, respond, type EventScope, type Participant, type Rsvp } from "@teamsync/shared";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { BackToCalendar } from "../components/BackToCalendar";
@@ -141,7 +141,7 @@ export default function EventPage() {
         <span>附一句（可选，仅组织者与你自己可见）</span>
         <input
           value={rsvpNote}
-          maxLength={500}
+          maxLength={NOTE_MAX}
           onChange={e => setRsvpNote(e.target.value)}
           placeholder="例如：我会迟到 10 分钟"
           aria-label="回应附言"

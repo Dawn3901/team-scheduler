@@ -1,4 +1,4 @@
-import { ApiError } from "@teamsync/shared";
+import { AVATAR_MAX_BYTES, ApiError } from "@teamsync/shared";
 
 /** 把接口错误翻译成页面可展示的中文；未知错误不泄露内部信息。 */
 export function friendlyMessage(error: unknown): string {
@@ -34,7 +34,7 @@ export function friendlyMessage(error: unknown): string {
     case "INVALID_AVATAR":
       return error.message || "头像只支持 JPG、PNG 或 WebP 图片";
     case "AVATAR_TOO_LARGE":
-      return "头像不能超过 2 MB，请压缩后重试";
+      return `头像不能超过 ${AVATAR_MAX_BYTES / (1024 * 1024)} MB，请压缩后重试`;
     case "INTERNAL_ERROR":
       return "服务器开小差了，请稍后重试";
     default:

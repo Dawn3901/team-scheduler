@@ -1,9 +1,9 @@
-import { uploadDocumentFile, type TeamDocument } from "@teamsync/shared";
+import { UPLOAD_MAX_BYTES, uploadDocumentFile, type TeamDocument } from "@teamsync/shared";
 import { useState } from "react";
 
 /** 与服务端白名单保持一致：扩展名 + 20 MB 上限（ADR-008）。 */
 const ACCEPT = ".pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.gif,.webp,.txt,.md,.csv";
-const MAX_BYTES = 20 * 1024 * 1024;
+const UPLOAD_MAX_MB = UPLOAD_MAX_BYTES / (1024 * 1024);
 
 export default function UploadFileDialog({
   teamId,
@@ -20,7 +20,7 @@ export default function UploadFileDialog({
 
   const submit = async () => {
     if (!file) { setError("请选择要上传的文件"); return; }
-    if (file.size > MAX_BYTES) { setError("单个文件不能超过 20 MB"); return; }
+    if (file.size > UPLOAD_MAX_BYTES) { setError(`单个文件不能超过 ${UPLOAD_MAX_MB} MB`); return; }
     setPending(true);
     setError("");
     try {
@@ -36,7 +36,7 @@ export default function UploadFileDialog({
     <div className="modal-backdrop" role="presentation">
       <section className="work-dialog" role="dialog" aria-modal="true" aria-label="上传文件">
         <h3>上传文件</h3>
-        <p className="muted">支持 PDF、Word/Excel/PPT（新格式）、图片与文本；单个文件最大 20 MB。</p>
+        <p className="muted">支持 PDF、Word/Excel/PPT（新格式）、图片与文本；单个文件最大 {UPLOAD_MAX_MB} MB。</p>
         <label className="resource-import">
           选择文件
           <input

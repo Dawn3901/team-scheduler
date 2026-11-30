@@ -9,6 +9,7 @@ import AiAssistant from "./AiAssistant";
 import LiveStatus from "./LiveStatus";
 import { useMe, useTeam } from "../hooks/useSession";
 import { ROLE_LABELS } from "../lib/copy";
+import { COLORS } from "../lib/tokens";
 import { buildNavigation, pageLabel } from "../lib/navigation";
 
 export function AppShell() {
@@ -119,7 +120,7 @@ export function AppShell() {
         <div className="sidebar-spacer" />
 
         <div className="sidebar-user">
-          <Avatar className="avatar" {...(avatarUser ?? { name: "", color: "#4f46e5" })} />
+          <Avatar className="avatar" {...(avatarUser ?? { name: "", color: COLORS.brand })} />
           <span className="user-meta">
             <strong className="header-name" title={me.data?.username}>
               {me.data?.display_name ?? (me.isPending ? "加载中…" : "未登录")}
@@ -155,7 +156,7 @@ export function AppShell() {
             <button type="button" className="btn btn-ghost" onClick={toggleAi}>{aiVisible ? "隐藏 AI" : "显示 AI 助手"}</button>
             <LiveStatus />
             <Link to="/app/profile" className="topbar-user" aria-label="账户" onClick={closeSidebar}>
-              <Avatar className="avatar" {...(avatarUser ?? { name: "", color: "#4f46e5" })} />
+              <Avatar className="avatar" {...(avatarUser ?? { name: "", color: COLORS.brand })} />
             </Link>
           </div>
         </header>

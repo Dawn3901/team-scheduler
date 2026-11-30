@@ -8,6 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.constants import SEARCH_MAX
 from app.db import get_db
 from app.deps import CurrentUser, MemberContext, bearer_scheme, get_current_user
 from app.models import User
@@ -25,7 +26,7 @@ def list_documents(
     ctx: MemberContext,
     user: CurrentUser,
     db: Db,
-    q: Annotated[str, Query(max_length=100)] = "",
+    q: Annotated[str, Query(max_length=SEARCH_MAX)] = "",
     limit: Limit = 20,
     offset: Offset = 0,
 ):

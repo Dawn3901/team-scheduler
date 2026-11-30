@@ -7,6 +7,8 @@ import {
   formatTime,
   listAnnouncements,
   localInput,
+  DESCRIPTION_MAX,
+  TITLE_MAX,
   toUtc,
   updateAnnouncement,
   type Announcement,
@@ -155,8 +157,8 @@ export default function AnnouncementsPage() {
               notify(editing ? "通告已更新" : "通告已发布", { tone: "success" });
             }).then(refresh).catch(() => {});
           }}>
-            <label>标题<input name="title" maxLength={100} defaultValue={editing?.title} required autoFocus /></label>
-            <label>正文<textarea name="body" maxLength={2000} defaultValue={editing?.body} required rows={5} /></label>
+            <label>标题<input name="title" maxLength={TITLE_MAX} defaultValue={editing?.title} required autoFocus /></label>
+            <label>正文<textarea name="body" maxLength={DESCRIPTION_MAX} defaultValue={editing?.body} required rows={5} /></label>
             <label className="inline-check"><input type="checkbox" name="pinned" defaultChecked={editing?.pinned} />置顶</label>
             <label className="inline-check"><input type="checkbox" name="requires_ack" defaultChecked={editing?.requires_ack ?? true} />需要成员点“我知道了”</label>
             <label>失效时间（可选）<input type="datetime-local" name="expires" defaultValue={editing?.expires_at ? localInput(editing.expires_at, zone) : ""} /></label>

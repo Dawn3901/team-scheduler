@@ -30,6 +30,7 @@ import {
   type PersonalItem,
 } from "../lib/personalItems";
 import { useToast } from "../lib/toast";
+import { COLORS } from "../lib/tokens";
 import type { PersonalEvent } from "@teamsync/shared";
 import type { CSSProperties } from "react";
 
@@ -266,7 +267,7 @@ export default function PersonalCalendarPage() {
                   backgroundColor: `color-mix(in srgb, ${color} 12%, white)`,
                   borderColor: `color-mix(in srgb, ${color} 35%, white)`,
                   borderLeft: `3px solid ${color}`,
-                  color: "#111827",
+                  color: COLORS.ink,
                 },
               };
             }}

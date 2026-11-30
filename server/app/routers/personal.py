@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
+from app.constants import TASK_HORIZON_DAYS
 from app.db import get_db
 from app.deps import CurrentUser
 from app.models import now_utc
@@ -56,7 +57,7 @@ def team_events(user: CurrentUser, db: Db, start: From, end: To):
 @router.get("/me/tasks")
 def my_open_tasks(user: CurrentUser, db: Db):
     """CR-012：跨团队指派给我的逾期与 30 天内任务（只读）。"""
-    return my_tasks(db, user, now_utc() + timedelta(days=30))
+    return my_tasks(db, user, now_utc() + timedelta(days=TASK_HORIZON_DAYS))
 
 
 @router.get("/me/agenda")

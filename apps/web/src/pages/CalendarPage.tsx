@@ -15,6 +15,7 @@ import { borderColorFor, CALENDAR_COLORS, eventColor, taskColor } from "../lib/c
 import { normalizeIso } from "../lib/calendarDedupe";
 import { friendlyMessage } from "../lib/errors";
 import { ROLE_LABELS } from "../lib/copy";
+import { COLORS } from "../lib/tokens";
 
 const localizer = dateFnsLocalizer({format,parse,startOfWeek:(d:Date) => startOfWeek(d,{weekStartsOn:1}),getDay,locales:{"zh-CN":zhCN}});
 interface Item { id:string; title:string; label:string; timeLabel:string; start:Date; end:Date; allDay:boolean; color:string; event?:CalendarEvent; taskId?:number; resourceId?:number; personal?:PersonalEvent; }
@@ -127,7 +128,7 @@ export default function CalendarPage() {
       ? `${format(new Date(`${days[0]}T12:00`), "M月d日", {locale:zhCN})} – ${format(new Date(`${days[days.length-1]}T12:00`), "M月d日", {locale:zhCN})}`
       : monthLabel;
   const todayLabel = format(new Date(), "M月d日 EEEE", {locale:zhCN});
-  const resourceColors = ["#6366f1", "#0f9f8f", "#d97706", "#db2777", "#2563eb"];
+  const resourceColors = COLORS.memberPalette;
   const resources: MemberResource[] = (members.data?.items || []).map((m, i) => ({ id:m.user_id, title:m.display_name, role:m.role, color:resourceColors[i % resourceColors.length], avatarUrl:m.avatar_url }));
   const personalItems = useMemo<Item[]>(() => myPersonal.map(e => ({
     id: `p${e.id}`,
@@ -186,7 +187,7 @@ export default function CalendarPage() {
           onView={next => setView(next as typeof view)} />
         <CalendarTimeline storageKey={`calendar-${id}`} days={days} items={dayItems} today={today}
           columns={view === "day" && resources.length ? resources.map(resource => ({id:`member-${resource.id}`,day:date,resourceId:resource.id,header:<MemberResourceHeader label={resource.title} resource={resource} />})) : undefined}
-          backgroundItems={busy ? (availability.data?.members || []).flatMap(m => m.blocks.filter(b => b.title === null && !b.all_day && (m.user_id !== me?.id || (!onlyMine && !mineBlocks.some(x => x.start === normalizeIso(b.start_at) && x.end === normalizeIso(b.end_at))))).map((b,i) => ({id:`busy-${m.user_id}-${i}`,title:"私密忙碌",start:calendarDate(b.start_at,zone),end:calendarDate(b.end_at,zone),allDay:false,color:"#64748b",resourceId:m.user_id}))) : []}
+          backgroundItems={busy ? (availability.data?.members || []).flatMap(m => m.blocks.filter(b => b.title === null && !b.all_day && (m.user_id !== me?.id || (!onlyMine && !mineBlocks.some(x => x.start === normalizeIso(b.start_at) && x.end === normalizeIso(b.end_at))))).map((b,i) => ({id:`busy-${m.user_id}-${i}`,title:"私密忙碌",start:calendarDate(b.start_at,zone),end:calendarDate(b.end_at,zone),allDay:false,color:COLORS.mutedBlock,resourceId:m.user_id}))) : []}
           onCreate={start => setInitial(calendarUtc(start,zone))}
           onSelect={item => { if (item.personal) return; navigate(`/app/teams/${id}/${item.event ? `events/${item.event.id}` : `tasks?task=${item.taskId}`}`, { state: { fromCalendar: location.pathname } }); }} />
       </> : <Calendar<Item, MemberResource>
@@ -198,7 +199,7 @@ export default function CalendarPage() {
         onView={v => setView(v as View as typeof view)}
         onSelectSlot={slot => setInitial(calendarUtc(slot.start,zone))}
         onSelectEvent={item => { if (item.personal) return; navigate(`/app/teams/${id}/${item.event ? `events/${item.event.id}` : `tasks?task=${item.taskId}`}`, { state: { fromCalendar: location.pathname } }); }}
-        eventPropGetter={item => ({style:{backgroundColor:`color-mix(in srgb, ${item.color} 10%, white)`,borderColor:`color-mix(in srgb, ${borderColorFor(item.color)} 35%, white)`,borderLeft:`3px solid ${borderColorFor(item.color)}`,color:"#111827"}})}
+        eventPropGetter={item => ({style:{backgroundColor:`color-mix(in srgb, ${item.color} 10%, white)`,borderColor:`color-mix(in srgb, ${borderColorFor(item.color)} 35%, white)`,borderLeft:`3px solid ${borderColorFor(item.color)}`,color:COLORS.ink}})}
         messages={{today:"今天",previous:"上一页",next:"下一页",month:"月",week:"周",day:"日",agenda:"日程",date:"日期",time:"时间",event:"活动",allDay:"全天 / 截止",noEventsInRange:"本时段暂无活动",showMore:n => `另 ${n} 项`}}
         style={{height:700}}
       />}</div>

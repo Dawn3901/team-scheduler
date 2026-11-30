@@ -14,6 +14,7 @@ from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.constants import MESSAGE_MAX
 from app.deps import TeamContext, require_member
 from app.errors import ApiError
 from app.models import (
@@ -34,7 +35,6 @@ TARGETS = ("event", "task", "announcement")
 EVENT_KINDS = {"comment", "note", "change_reason", "handoff"}
 TASK_KINDS = {"comment", "note", "requirement", "blocker", "unblock", "handoff"}
 ANNOUNCEMENT_KINDS = {"comment", "note"}
-MESSAGE_MAX = 2000
 DEFAULT_LIMIT = 50
 
 

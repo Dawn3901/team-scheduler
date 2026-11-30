@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.constants import AVAILABILITY_RANGE_DAYS
 from app.deps import TeamContext
 from app.errors import ApiError
 from app.models import Event, EventParticipant
@@ -35,7 +36,7 @@ def suggestions(
     buffer: int,
     weekend: bool,
 ) -> dict:
-    start, end = validate_range(start, end, 31)
+    start, end = validate_range(start, end, AVAILABILITY_RANGE_DAYS)
     if not 15 <= duration <= 480 or not 0 <= buffer <= 60:
         raise ApiError(422, "UNPROCESSABLE_ENTITY", "时长须为15–480分钟，缓冲须为0–60分钟")
     members = members if members is not None else active_ids(db, ctx.team.id)

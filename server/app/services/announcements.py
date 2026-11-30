@@ -7,20 +7,19 @@ from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.constants import DESCRIPTION_MAX, TITLE_MAX
 from app.deps import TeamContext, require_member
 from app.errors import ApiError
 from app.models import Announcement, AnnouncementAck, User, now_utc
 from app.schemas import avatar_url_for
 from app.services import work
 
-TITLE_MAX = 100
-BODY_MAX = 2000
 DEFAULT_LIMIT = 20
 
 
 def _clean(title: str, body: str) -> tuple[str, str]:
     clean_title = work.text_value(title, TITLE_MAX, required=True)
-    clean_body = work.text_value(body, BODY_MAX, required=True)
+    clean_body = work.text_value(body, DESCRIPTION_MAX, required=True)
     return clean_title or "", clean_body or ""
 
 

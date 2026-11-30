@@ -4,6 +4,9 @@ import {
   shiftDate,
   toUtc,
   updatePersonalEvent,
+  DESCRIPTION_MAX,
+  PERSONAL_LOCATION_MAX,
+  TITLE_MAX,
   type PersonalEvent,
 } from "@teamsync/shared";
 import { useState } from "react";
@@ -75,7 +78,7 @@ export default function PersonalEventDialog({
         >
           <label>
             标题
-            <input name="title" maxLength={100} defaultValue={event?.title} required autoFocus />
+            <input name="title" maxLength={TITLE_MAX} defaultValue={event?.title} required autoFocus />
           </label>
           <label>
             开始时间
@@ -101,11 +104,11 @@ export default function PersonalEventDialog({
           </label>
           <label>
             地点
-            <input name="location" maxLength={200} defaultValue={event?.location ?? ""} />
+            <input name="location" maxLength={PERSONAL_LOCATION_MAX} defaultValue={event?.location ?? ""} />
           </label>
           <label>
             描述
-            <textarea name="description" maxLength={2000} defaultValue={event?.description ?? ""} />
+            <textarea name="description" maxLength={DESCRIPTION_MAX} defaultValue={event?.description ?? ""} />
           </label>
           <p className="muted">
             个人日程默认以“忙碌”参与团队忙闲，队友只能看到时间段、看不到标题（CR-013 起不再提供逐条开关）。

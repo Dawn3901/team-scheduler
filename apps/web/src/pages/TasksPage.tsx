@@ -1,7 +1,7 @@
 import TaskDependencyGraph from "../components/TaskDependencyGraph";
 import { useNow } from "../hooks/useNow";
 import { useQuery } from "@tanstack/react-query";
-import { createTaskMessage, completeTask, createTask, deleteTask, formatTime, listMembers, listTasks, localInput, reopenTask, toUtc, updateTask, type Task } from "@teamsync/shared";
+import { createTaskMessage, completeTask, createTask, deleteTask, formatTime, listMembers, listTasks, localInput, reopenTask, toUtc, updateTask, DESCRIPTION_MAX, TITLE_MAX, type Task } from "@teamsync/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useLocation, useParams, useSearchParams } from "react-router-dom";
@@ -87,7 +87,7 @@ export default function TasksPage() {
         if (!blockerText.trim()) return;
         void action.run(() => createTaskMessage(blockerFor.id, { kind: "blocker", body: blockerText.trim() })).then(() => {setBlockerFor(null); return refreshTasks();}).catch(() => {});
       }}>
-        <label>在等什么？<textarea value={blockerText} onChange={e => setBlockerText(e.target.value)} maxLength={2000} required autoFocus placeholder="例如：等设计稿确认" /></label>
+        <label>在等什么？<textarea value={blockerText} onChange={e => setBlockerText(e.target.value)} maxLength={DESCRIPTION_MAX} required autoFocus placeholder="例如：等设计稿确认" /></label>
         <p className="muted">受阻原因会显示在任务卡片上，解除后自动收起。</p>
         <div className="panel-actions"><button className="btn btn-primary" disabled={action.pending || !blockerText.trim()}>保存</button><button type="button" className="btn btn-secondary" onClick={() => setBlockerFor(null)}>取消</button></div>
       </form>
@@ -118,9 +118,9 @@ export default function TasksPage() {
           setEditing(null);
         }).catch(() => {});
       }}>
-        <label>任务标题<input name="title" maxLength={100} defaultValue={edit?.title} required autoFocus /></label>
-        <label>任务描述<textarea name="description" maxLength={2000} defaultValue={edit?.description || ""} /></label>
-        <label>要求 / 交接说明（可选，会写进任务讨论）<textarea name="requirement" maxLength={2000} defaultValue="" placeholder="例如：按模板写，周五前给初稿；接手时注意接口版本" /></label>
+        <label>任务标题<input name="title" maxLength={TITLE_MAX} defaultValue={edit?.title} required autoFocus /></label>
+        <label>任务描述<textarea name="description" maxLength={DESCRIPTION_MAX} defaultValue={edit?.description || ""} /></label>
+        <label>要求 / 交接说明（可选，会写进任务讨论）<textarea name="requirement" maxLength={DESCRIPTION_MAX} defaultValue="" placeholder="例如：按模板写，周五前给初稿；接手时注意接口版本" /></label>
         <label>任务负责人<select name="assignee" defaultValue={edit?.assignee_id || me?.id} required><option value="">请选择负责人</option>{members.data?.items.map(m => <option key={m.user_id} value={m.user_id}>{m.display_name}</option>)}</select></label>
         <label>截止时间<input name="due" type="datetime-local" defaultValue={localInput(edit?.due_at || new Date(now+86400000).toISOString(), zone)} required /></label>
         <label>任务优先级<select name="priority" defaultValue={edit?.priority || "normal"}>{Object.entries(TASK_PRIORITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>

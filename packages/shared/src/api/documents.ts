@@ -1,3 +1,4 @@
+import { PAGE_SIZE } from "../limits";
 import type { Paginated } from "../types";
 import { request } from "./client";
 
@@ -25,7 +26,7 @@ export interface DocumentInput {
 }
 const base = (teamId: number) => `/teams/${teamId}/documents`;
 export function listDocuments(teamId: number, q = "", offset = 0) {
-  const query = new URLSearchParams({ q, limit: "20", offset: String(offset) });
+  const query = new URLSearchParams({ q, limit: String(PAGE_SIZE), offset: String(offset) });
   return request<Paginated<TeamDocumentSummary>>(`${base(teamId)}?${query}`);
 }
 export const getDocument = (teamId: number, id: number) => request<TeamDocument>(`${base(teamId)}/${id}`);

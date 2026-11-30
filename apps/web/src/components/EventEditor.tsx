@@ -1,4 +1,4 @@
-import { ApiError, createEvent, createEventMessage, getEvent, inviteParticipants, localInput, shiftDate, toUtc, updateEvent, type CalendarEvent, type EventInput, type EventScope, type Member } from "@teamsync/shared";
+import { ApiError, createEvent, createEventMessage, getEvent, inviteParticipants, localInput, shiftDate, toUtc, updateEvent, type CalendarEvent, type EventInput, type EventScope, DESCRIPTION_MAX, LOCATION_MAX, NOTE_MAX, TITLE_MAX, type Member } from "@teamsync/shared";
 import { MentionTextarea } from "./MentionTextarea";
 import { useState } from "react";
 import { useEscapeKey } from "../hooks/useEscapeKey";
@@ -107,13 +107,13 @@ export default function EventEditor({teamId, timezone, members, current, initial
     }}>
       {current?.series_id && <label>修改范围<select name="scope" value={scope} onChange={e => setScope(e.target.value as EventScope)}><option value="this">仅本次</option><option value="future">本次及以后（未开始）</option><option value="all">整个系列（未开始）</option></select></label>}
       {!current && <><label>重复规则<select value={repeat} onChange={e => setRepeat(e.target.value)}><option value="none">不重复</option><option value="weekly">每周</option><option value="biweekly">每双周</option></select></label>{repeat !== "none" && <><label>重复结束条件<select value={endMode} onChange={e => setEndMode(e.target.value)}><option value="count">按次数</option><option value="until">按结束日期</option></select></label>{endMode === "count" ? <label>重复次数<input type="number" name="repeatCount" min={1} max={52} defaultValue={4} required /></label> : <label>重复结束日期<input type="date" name="repeatUntil" defaultValue={shiftDate(start.slice(0,10),28)} required /></label>}<p className="muted">最多52次且一年内；保持团队时区钟点，每次独立邀请和提醒。</p></>}</>}
-      <label>活动标题<input name="title" defaultValue={current?.title} maxLength={100} required autoFocus /></label>
+      <label>活动标题<input name="title" defaultValue={current?.title} maxLength={TITLE_MAX} required autoFocus /></label>
       <label><input type="checkbox" checked={allDay} disabled={started} onChange={e => setAllDay(e.target.checked)} />全天活动</label>
       <label>开始时间<input key={`start-${allDay}`} name="start" readOnly={started} type={allDay ? "date" : "datetime-local"} defaultValue={allDay ? start.slice(0,10) : start} required /></label>
       <label>{allDay ? "结束日期（含当天）" : "结束时间"}<input key={`end-${allDay}`} name="end" readOnly={started} type={allDay ? "date" : "datetime-local"} defaultValue={allDay ? (current?.all_day ? shiftDate(end.slice(0,10),-1) : end.slice(0,10)) : end} required /></label>
-      <label>地点<input name="location" readOnly={started} defaultValue={current?.location || ""} /></label>
-      <label>活动描述<textarea name="description" maxLength={2000} defaultValue={current?.description || ""} /></label>
-      {current && <label>变更原因（可选，会写进活动讨论并通知参与者）<input name="reason" maxLength={500} placeholder="例如：场地被占用" /></label>}
+      <label>地点<input name="location" maxLength={LOCATION_MAX} readOnly={started} defaultValue={current?.location || ""} /></label>
+      <label>活动描述<textarea name="description" maxLength={DESCRIPTION_MAX} defaultValue={current?.description || ""} /></label>
+      {current && <label>变更原因（可选，会写进活动讨论并通知参与者）<input name="reason" maxLength={NOTE_MAX} placeholder="例如：场地被占用" /></label>}
       <label>可见性<select name="visibility" defaultValue={current?.visibility || "team"}><option value="team">团队可见</option><option value="private">私密（仅组织者和参与者）</option></select></label>
       <div className="work-note-field">
         <span className="work-note-label">留言（写入活动讨论，可 @ 成员）</span>
@@ -125,7 +125,7 @@ export default function EventEditor({teamId, timezone, members, current, initial
           members={invitableMembers}
           currentUserId={currentUserId}
           rows={2}
-          maxLength={500}
+          maxLength={NOTE_MAX}
           ariaLabel="留言"
           placeholder="例如：记得带电脑；输入 @ 可以直接提醒某位成员"
         />

@@ -5,12 +5,13 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { buildSegments, positionAt, minuteAt, minutes, intersects, timeLabel, layoutEvents, type TimelineItem } from "../lib/calendarTimeline";
 import { borderColorFor } from "../lib/calendarColors";
+import { COLORS } from "../lib/tokens";
 
 export interface TimelineColumn { id:string; day:string; resourceId?:number; header:ReactNode; }
 
 const LEVELS = [120, 60, 30, 15] as const;
 // 时间轴背景是 event color 的 10% 浅色，统一用深色文字，避免白字看不清。
-const TIMELINE_TEXT_COLOR = "#111827";
+const TIMELINE_TEXT_COLOR = COLORS.ink;
 
 export default function CalendarTimeline<T extends TimelineItem>({days,items,backgroundItems = [],today,columns,onSelect,onCreate,storageKey}: {
   days:string[]; items:T[]; backgroundItems?:TimelineItem[]; today:string; columns?:TimelineColumn[]; onSelect:(item:T) => void; onCreate:(date:Date) => void; storageKey?:string;
