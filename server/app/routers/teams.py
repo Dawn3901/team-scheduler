@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.deps import AdminContext, CurrentUser, MemberContext, OwnerContext
 from app.schemas import (
+    InviteCodeOut,
     TeamCreateRequest,
     TeamJoinRequest,
     TeamListOut,
@@ -74,26 +75,26 @@ def change_role(ctx: OwnerContext, user_id: int, payload: RoleRequest,
     return team_service.change_role(db, ctx.team.id, user_id, payload.role)
 
 
-@router.delete("/{team_id}/members/{user_id}", status_code=204)
+@router.delete("/{team_id}/members/{user_id}", status_code=204, response_model=None)
 def remove_member(ctx: AdminContext, user_id: int,
                   db: Annotated[Session, Depends(get_db)]) -> Response:
     team_service.remove_member(db, ctx.team.id, user_id)
     return Response(status_code=204)
 
 
-@router.post("/{team_id}/leave", status_code=204)
+@router.post("/{team_id}/leave", status_code=204, response_model=None)
 def leave_team(ctx: MemberContext, user: CurrentUser,
                db: Annotated[Session, Depends(get_db)]) -> Response:
     team_service.remove_member(db, ctx.team.id, user.id)
     return Response(status_code=204)
 
 
-@router.post("/{team_id}/invite-code/rotate")
+@router.post("/{team_id}/invite-code/rotate", response_model=InviteCodeOut)
 def rotate_code(ctx: AdminContext, db: Annotated[Session, Depends(get_db)]) -> dict:
     return team_service.rotate_code(db, ctx.team)
 
 
-@router.delete("/{team_id}", status_code=204)
+@router.delete("/{team_id}", status_code=204, response_model=None)
 def delete_team(ctx: OwnerContext, db: Annotated[Session, Depends(get_db)]) -> Response:
     team_service.delete_team(db, ctx.team)
     return Response(status_code=204)

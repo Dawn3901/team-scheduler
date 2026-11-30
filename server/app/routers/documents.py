@@ -54,7 +54,7 @@ def update_document(
     return service.update_document(db, ctx, user, document_id, payload)
 
 
-@router.delete("/teams/{team_id}/documents/{document_id}", status_code=204)
+@router.delete("/teams/{team_id}/documents/{document_id}", status_code=204, response_model=None)
 def delete_document(
     ctx: MemberContext,
     user: CurrentUser,
@@ -94,7 +94,7 @@ def download_user(
 DownloadUser = Annotated[User, Depends(download_user)]
 
 
-@router.get("/teams/{team_id}/documents/{document_id}/download")
+@router.get("/teams/{team_id}/documents/{document_id}/download", response_model=None)
 def download_document_file(
     ctx: MemberContext,
     user: DownloadUser,

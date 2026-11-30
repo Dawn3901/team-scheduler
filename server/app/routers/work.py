@@ -15,6 +15,8 @@ from app.errors import ApiError
 from app.models import Event, EventParticipant, Notification, Task, User, now_utc
 from app.schemas_message import ParticipantNote
 from app.schemas_work import (
+    AvailabilityOut,
+    DependencyGraphOut,
     EventCreate,
     EventListOut,
     EventOut,
@@ -24,6 +26,7 @@ from app.schemas_work import (
     ParticipantListOut,
     ParticipantOut,
     RsvpRequest,
+    SuggestionsOut,
     TaskCreate,
     TaskListOut,
     TaskOut,
@@ -109,7 +112,7 @@ def patch_event(event_id: int, user: CurrentUser, db: Db, payload: EventPatch):
     return recurrence.patch(db, event, ctx, user, payload)
 
 
-@router.delete("/events/{event_id}", status_code=204)
+@router.delete("/events/{event_id}", status_code=204, response_model=None)
 def delete_event(
     event_id: int, user: CurrentUser, db: Db, scope: Literal["this", "future", "all"] = "this"
 ):
@@ -124,7 +127,7 @@ def invite(event_id: int, user: CurrentUser, db: Db, payload: InviteRequest):
     return service.invite(db, event, ctx, user, payload.user_ids, payload.note)
 
 
-@router.delete("/events/{event_id}/participants/{user_id}", status_code=204)
+@router.delete("/events/{event_id}/participants/{user_id}", status_code=204, response_model=None)
 def remove_participant(event_id: int, user_id: int, user: CurrentUser, db: Db):
     event, ctx = service.get_resource(db, Event, event_id, user)
     service.can_edit(event, ctx, user.id)
@@ -178,7 +181,7 @@ def rsvp(event_id: int, user: CurrentUser, db: Db, payload: RsvpRequest):
     return service.rsvp(db, event, user, payload.response, payload.note)
 
 
-@router.get("/teams/{team_id}/availability")
+@router.get("/teams/{team_id}/availability", response_model=AvailabilityOut)
 def availability(
     ctx: MemberContext, user: CurrentUser, db: Db, start: From, end: To, user_ids: str | None = None
 ):
@@ -246,7 +249,7 @@ def reopen_task(task_id: int, user: CurrentUser, db: Db):
     return patch_task(task_id, user, db, TaskPatch(status="todo"))
 
 
-@router.delete("/tasks/{task_id}", status_code=204)
+@router.delete("/tasks/{task_id}", status_code=204, response_model=None)
 def delete_task(task_id: int, user: CurrentUser, db: Db):
     task, ctx = service.get_resource(db, Task, task_id, user)
     service.can_edit(task, ctx, user.id)
@@ -290,7 +293,7 @@ def notifications(
     }
 
 
-@router.post("/notifications/read-all", status_code=204)
+@router.post("/notifications/read-all", status_code=204, response_model=None)
 def read_all(user: CurrentUser, db: Db):
     for n in db.scalars(
         select(Notification).where(Notification.user_id == user.id, Notification.read_at.is_(None))
@@ -300,7 +303,7 @@ def read_all(user: CurrentUser, db: Db):
     return Response(status_code=204)
 
 
-@router.post("/notifications/{notification_id}/read", status_code=204)
+@router.post("/notifications/{notification_id}/read", status_code=204, response_model=None)
 def read_notification(notification_id: int, user: CurrentUser, db: Db):
     n = db.get(Notification, notification_id)
     if n is None or n.user_id != user.id:
@@ -310,7 +313,7 @@ def read_notification(notification_id: int, user: CurrentUser, db: Db):
     return Response(status_code=204)
 
 
-@router.get("/teams/{team_id}/availability/suggestions")
+@router.get("/teams/{team_id}/availability/suggestions", response_model=SuggestionsOut)
 def suggest_times(
     ctx: MemberContext,
     db: Db,
@@ -339,6 +342,6 @@ def suggest_times(
     )
 
 
-@router.get("/teams/{team_id}/tasks/dependency-graph")
+@router.get("/teams/{team_id}/tasks/dependency-graph", response_model=DependencyGraphOut)
 def dependency_graph(ctx: MemberContext, db: Db):
     return dependencies.graph_out(db, ctx.team.id)

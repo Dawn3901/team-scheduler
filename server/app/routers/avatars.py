@@ -53,7 +53,7 @@ def delete_my_avatar(user: CurrentUser, db: Db) -> UserOut:
 
 # 版本号放路径而不是查询串：`<img>` 能用相对地址直接加载，
 # 也没有“无令牌用户被 CORS 预检拦住”的问题。旧版本号一律 404，客户端会换 URL 重取。
-@router.get("/users/{user_id}/avatar/{version}", include_in_schema=False)
+@router.get("/users/{user_id}/avatar/{version}", include_in_schema=False, response_model=None)
 def read_avatar(user_id: int, version: int, db: Db, viewer: OptionalUser) -> Response:
     """公开读取：未登录也可访问（`viewer` 仅解析令牌，不影响可见性）。"""
     del viewer
