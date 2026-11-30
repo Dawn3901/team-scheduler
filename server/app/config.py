@@ -59,6 +59,11 @@ class Settings(BaseSettings):
     seed_password: str | None = None
     # 上传头像目录（AUTH-8）：默认 server/data/avatars，随数据库一起备份。
     avatar_dir: str = str(SERVER_DIR / "data" / "avatars")
+    # 团队资源文件目录（RESOURCE-2）：默认 server/data/files，按团队分目录，随数据库一起备份。
+    files_dir: str = str(SERVER_DIR / "data" / "files")
+    # 单文件与单团队总量上限（ADB-008 决策）。
+    max_upload_bytes: int = 20 * 1024 * 1024
+    max_team_files_bytes: int = 500 * 1024 * 1024
 
     @field_validator("database_url")
     @classmethod

@@ -68,6 +68,15 @@ FROZEN_OPERATIONS: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/v1/me/tasks"),
         ("GET", "/api/v1/me/agenda"),
         ("POST", "/api/v1/teams/{team_id}/assistant/chat"),
+        # CR-017 / RESOURCE-1
+        ("GET", "/api/v1/teams/{team_id}/documents"),
+        ("POST", "/api/v1/teams/{team_id}/documents"),
+        ("GET", "/api/v1/teams/{team_id}/documents/{document_id}"),
+        ("PATCH", "/api/v1/teams/{team_id}/documents/{document_id}"),
+        ("DELETE", "/api/v1/teams/{team_id}/documents/{document_id}"),
+        # CR-018 / RESOURCE-2：文件上传与下载
+        ("POST", "/api/v1/teams/{team_id}/documents/files"),
+        ("GET", "/api/v1/teams/{team_id}/documents/{document_id}/download"),
         # CR-015 / AUTH-8：上传与删除自己的头像（读取接口带版本号路径，不进入冻结表）。
         ("POST", "/api/v1/auth/me/avatar"),
         ("DELETE", "/api/v1/auth/me/avatar"),
@@ -127,6 +136,10 @@ FROZEN_ERROR_CODES = frozenset(FROZEN_HTTP_ERROR_CODES.values()) | {
     "AVATAR_TOO_LARGE",
     # CR-016：@ 了非活跃成员或非本团队用户。
     "INVALID_MENTION",
+    # CR-018 / RESOURCE-2：文件超限（413）、类型不支持（415）、团队空间超配额（422）。
+    "FILE_TOO_LARGE",
+    "UNSUPPORTED_MEDIA_TYPE",
+    "QUOTA_EXCEEDED",
 }
 
 # 由 validate_ids 以变量形式抛出的两个业务码。
@@ -138,6 +151,7 @@ PAGINATED_PATHS = [
     "/api/v1/teams/{team_id}/events",
     "/api/v1/teams/{team_id}/tasks",
     "/api/v1/notifications",
+    "/api/v1/teams/{team_id}/documents",
 ]
 
 TIMESTAMP_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{6})?Z$")
@@ -208,8 +222,10 @@ def test_frozen_operation_set_matches_openapi() -> None:
         for method in operations
         if method.upper() in {"GET", "POST", "PATCH", "DELETE"}
     }
-    assert actual == set(FROZEN_OPERATIONS)
-    assert len(actual) == 59
+    # 契约表 docs/03 是唯一权威：新增端点必须同时登记表与契约测试。
+    documented = _documented_operations()
+    assert actual == documented
+    assert len(actual) == 66
 
 
 def test_documented_endpoint_table_matches_frozen_contract() -> None:

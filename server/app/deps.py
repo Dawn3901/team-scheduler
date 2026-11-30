@@ -34,7 +34,15 @@ def _not_found() -> ApiError:
 def get_current_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
     db: Annotated[Session, Depends(get_db)],
+    token: str = "",
 ) -> User:
+    """认证：优先 Authorization 头；RESOURCE-2 的下载端点允许 `?token=` 兜底（ADR-009）。
+
+    `token` 不是可注入依赖，只有把函数直接用作依赖时才由查询参数填充；
+    其它端点调用本函数时传默认空串，行为不变。
+    """
+    if credentials is None and token:
+        credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
     if credentials is None:
         raise _unauthorized()
 

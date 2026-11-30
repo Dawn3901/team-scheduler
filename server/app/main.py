@@ -23,12 +23,24 @@ from app.realtime.channel import (
     refresh_team,
 )
 from app.realtime.channel import router as ws_router
-from app.routers import assistant, auth, avatars, health, messaging, personal, teams, work
+from app.routers import (
+    assistant,
+    auth,
+    avatars,
+    documents,
+    health,
+    messaging,
+    personal,
+    teams,
+    work,
+)
 
 API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 WEB_CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-    "img-src 'self' data:; font-src 'self' data:; connect-src 'self' ws: wss:; "
+    # RESOURCE-2：图片预览走 <img>/<object> 请求，CSP 需要放行 object-src 与 blob:。
+    "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss:; "
+    "object-src 'self'; "
     "base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 )
 SECURITY_HEADERS = {
@@ -95,6 +107,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router, prefix=settings.api_v1_prefix)
     app.include_router(avatars.router, prefix=settings.api_v1_prefix)
     app.include_router(messaging.router, prefix=settings.api_v1_prefix)
+    app.include_router(documents.router, prefix=settings.api_v1_prefix)
     app.include_router(teams.router, prefix=settings.api_v1_prefix)
     app.include_router(work.router, prefix=settings.api_v1_prefix)
     app.include_router(personal.router, prefix=settings.api_v1_prefix)
