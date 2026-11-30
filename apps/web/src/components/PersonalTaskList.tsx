@@ -1,7 +1,8 @@
-import { formatTime } from "@teamsync/shared";
+import { TASK_HORIZON_DAYS, formatTime } from "@teamsync/shared";
 import { Link } from "react-router-dom";
 
 import { PERSONAL_COLORS, type AgendaTask, type PersonalUrgency } from "../lib/personalItems";
+import { COLORS } from "../lib/tokens";
 
 const URGENCY_LABEL: Record<PersonalUrgency, string> = {
   urgent: "紧急",
@@ -24,7 +25,7 @@ export default function PersonalTaskList({
     return (
       <div className="empty-state">
         <h2>暂无任务</h2>
-        <p className="muted">指派给你、逾期或 30 天内到期的任务会出现在这里。</p>
+        <p className="muted">指派给你、逾期或 {TASK_HORIZON_DAYS} 天内到期的任务会出现在这里。</p>
       </div>
     );
   }
@@ -48,7 +49,7 @@ export default function PersonalTaskList({
               >
                 <span
                   className="personal-swatch"
-                  style={{ backgroundColor: PERSONAL_COLORS[urgency], color: "#ffffff" }}
+                  style={{ backgroundColor: PERSONAL_COLORS[urgency], color: COLORS.onDark }}
                   aria-hidden="true"
                 >
                   {BADGE[urgency]}

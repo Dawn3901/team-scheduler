@@ -8,10 +8,11 @@ from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.constants import SEARCH_MAX
 from app.db import get_db
 from app.deps import CurrentUser, MemberContext, bearer_scheme, get_current_user
 from app.models import User
-from app.schemas_document import DocumentCreate, DocumentUpdate
+from app.schemas_document import DocumentCreate, DocumentListOut, DocumentOut, DocumentUpdate
 from app.services import documents as service
 
 router = APIRouter(tags=["team-documents"])
@@ -20,29 +21,33 @@ Limit = Annotated[int, Query(ge=1, le=100)]
 Offset = Annotated[int, Query(ge=0)]
 
 
-@router.get("/teams/{team_id}/documents")
+@router.get(
+    "/teams/{team_id}/documents",
+    response_model=DocumentListOut,
+    response_model_exclude_unset=True,
+)
 def list_documents(
     ctx: MemberContext,
     user: CurrentUser,
     db: Db,
-    q: Annotated[str, Query(max_length=100)] = "",
+    q: Annotated[str, Query(max_length=SEARCH_MAX)] = "",
     limit: Limit = 20,
     offset: Offset = 0,
 ):
     return service.list_documents(db, ctx, user, q, limit, offset)
 
 
-@router.post("/teams/{team_id}/documents", status_code=201)
+@router.post("/teams/{team_id}/documents", status_code=201, response_model=DocumentOut)
 def create_document(ctx: MemberContext, user: CurrentUser, db: Db, payload: DocumentCreate):
     return service.create_document(db, ctx, user, payload)
 
 
-@router.get("/teams/{team_id}/documents/{document_id}")
+@router.get("/teams/{team_id}/documents/{document_id}", response_model=DocumentOut)
 def get_document(ctx: MemberContext, user: CurrentUser, db: Db, document_id: int):
     return service.document_out(db, ctx, user, service.get_document(db, ctx, document_id))
 
 
-@router.patch("/teams/{team_id}/documents/{document_id}")
+@router.patch("/teams/{team_id}/documents/{document_id}", response_model=DocumentOut)
 def update_document(
     ctx: MemberContext, user: CurrentUser, db: Db, document_id: int, payload: DocumentUpdate
 ):
@@ -61,7 +66,7 @@ def delete_document(
     return Response(status_code=204)
 
 
-@router.post("/teams/{team_id}/documents/files", status_code=201)
+@router.post("/teams/{team_id}/documents/files", status_code=201, response_model=DocumentOut)
 def upload_document_file(
     ctx: MemberContext,
     user: CurrentUser,

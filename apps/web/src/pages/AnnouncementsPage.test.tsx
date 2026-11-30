@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -95,6 +95,58 @@ describe("团队通告（CR-016 / ANNC）", () => {
         requires_ack: true,
         pinned: false,
       });
+    });
+  });
+
+  it("删除通告走统一确认弹窗，取消时不发请求", async () => {
+    const fetchMock = announcementsFetch({
+      "DELETE /api/v1/announcements/3": () => new Response(null, { status: 204 }),
+    });
+    const user = userEvent.setup();
+
+    renderApp(["/app/teams/1/announcements"]);
+    await screen.findByText("周五例会改期");
+
+    await user.click(screen.getByRole("button", { name: "删除" }));
+    const dialog = await screen.findByRole("dialog", { name: "删除通告" });
+    await user.click(within(dialog).getByRole("button", { name: "取消" }));
+
+    expect(fetchMock.mock.calls.some(([url, init]) =>
+      url === "/api/v1/announcements/3" && init?.method === "DELETE")).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "删除" }));
+    const confirmDialog = await screen.findByRole("dialog", { name: "删除通告" });
+    await user.click(within(confirmDialog).getByRole("button", { name: "删除" }));
+
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some(([url, init]) =>
+        url === "/api/v1/announcements/3" && init?.method === "DELETE")).toBe(true),
+    );
+  });
+
+  it("编辑通告时按团队时区回显并提交失效时间", async () => {
+    const withExpiry = { ...ANNOUNCEMENT, expires_at: "2026-12-01T10:00:00Z" };
+    const fetchMock = announcementsFetch({
+      "GET /api/v1/teams/1/announcements": () =>
+        jsonResponse({ items: [withExpiry], total: 1, unacked_count: 1 }),
+      "PATCH /api/v1/announcements/3": () => jsonResponse(withExpiry),
+    });
+    const user = userEvent.setup();
+
+    renderApp(["/app/teams/1/announcements"]);
+    await screen.findByText("周五例会改期");
+    await user.click(screen.getByRole("button", { name: "编辑" }));
+
+    // UTC 10:00Z 在上海时区应显示为 18:00，而不是直接 slice UTC 字符串。
+    expect(screen.getByLabelText(/失效时间/)).toHaveValue("2026-12-01T18:00");
+
+    await user.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => {
+      const patch = fetchMock.mock.calls.find(
+        ([url, init]) => url === "/api/v1/announcements/3" && init?.method === "PATCH",
+      );
+      expect(patch).toBeTruthy();
+      expect(JSON.parse(String(patch![1]!.body)).expires_at).toBe("2026-12-01T10:00:00.000Z");
     });
   });
 

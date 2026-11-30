@@ -4,6 +4,7 @@ import { useParams } from "react-router-dom";
 import { useTeam } from "../hooks/useSession";
 import { useAction } from "../hooks/useWork";
 import { Avatar } from "../components/Avatar";
+import { useConfirm } from "../components/ConfirmDialog";
 import { RoleBadge } from "../components/RoleBadge";
 import { friendlyMessage } from "../lib/errors";
 
@@ -12,6 +13,13 @@ export default function MembersPage() {
   const team = useTeam(id).data;
   const members = useQuery({queryKey: ["members", id], queryFn: () => listMembers(id)});
   const action = useAction();
+  const { confirm, confirmDialog } = useConfirm();
+
+  const remove = async (userId: number, name: string) => {
+    if (!(await confirm({ title: "移除成员", message: `确定移除 ${name}？未完成任务将待重新指派。`, confirmLabel: "移除", tone: "danger" }))) return;
+    void action.run(() => removeMember(id, userId)).catch(() => {});
+  };
+
   return <section className="panel members-panel">
     <div className="page-head compact">
       <div>
@@ -31,10 +39,11 @@ export default function MembersPage() {
         </div>
         <div className="member-actions">
           {team?.my_role === "owner" && m.role !== "owner" && <button className="btn btn-secondary btn-sm" disabled={action.pending} onClick={() => void action.run(() => changeRole(id, m.user_id, m.role === "admin" ? "member" : "admin")).catch(() => {})}>{m.role === "admin" ? "取消管理员" : "设为管理员"}</button>}
-          {team?.my_role !== "member" && m.role !== "owner" && <button className="btn btn-ghost btn-sm" disabled={action.pending} onClick={() => {if(window.confirm(`确定移除 ${m.display_name}？未完成任务将待重新指派。`)) void action.run(() => removeMember(id, m.user_id)).catch(() => {});}}>移除</button>}
+          {team?.my_role !== "member" && m.role !== "owner" && <button className="btn btn-ghost btn-sm" disabled={action.pending} onClick={() => void remove(m.user_id, m.display_name)}>移除</button>}
         </div>
       </article>)}
     </div>
     {members.isError && <button className="btn btn-secondary" onClick={() => void members.refetch()}>重试</button>}
+    {confirmDialog}
   </section>;
 }

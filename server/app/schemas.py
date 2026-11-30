@@ -80,6 +80,8 @@ class UserOut(BaseModel):
     username: str
     display_name: str
     avatar_color: str
+    # 个人日历/全天事件按用户时区解释；前端不再猜 Asia/Shanghai。
+    timezone: str = "Asia/Shanghai"
     # 未上传头像时为 null，前端回退首字母 + avatar_color。
     avatar_url: str | None = None
 

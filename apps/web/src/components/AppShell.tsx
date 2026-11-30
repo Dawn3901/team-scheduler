@@ -4,33 +4,13 @@ import { fetchInbox, logout } from "@teamsync/shared";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { Avatar } from "./Avatar";
-import { Icon, type IconName } from "./Icon";
+import { Icon } from "./Icon";
 import AiAssistant from "./AiAssistant";
 import LiveStatus from "./LiveStatus";
 import { useMe, useTeam } from "../hooks/useSession";
-
-const pageLabels: Record<string, string> = {
-  calendar: "团队日历",
-  tasks: "任务看板",
-  members: "团队成员",
-  settings: "团队设置",
-  notifications: "通知",
-  profile: "个人资料",
-  tutorial: "新手教程",
-  about: "关于",
-  me: "我的日程",
-  inbox: "通知",
-  announcements: "团队通告",
-};
-
-function pageLabel(pathname: string): string {
-  if (pathname.includes("/resources")) return "团队资源空间";
-  if (/\/events\/\d+/.test(pathname)) return "活动详情";
-  // 个人空间路由 /app/me/calendar 的末段是 calendar，不能命中“团队日历”。
-  if (/^\/app\/me\//.test(pathname)) return pageLabels.me;
-  const segment = pathname.split("/").filter(Boolean).at(-1) ?? "";
-  return pageLabels[segment] ?? "我的团队";
-}
+import { ROLE_LABELS } from "../lib/copy";
+import { COLORS } from "../lib/tokens";
+import { buildNavigation, pageLabel } from "../lib/navigation";
 
 export function AppShell() {
   const [aiVisible, setAiVisible] = useState(() => localStorage.getItem("teamsync.ai.hidden") !== "true");
@@ -51,6 +31,10 @@ export function AppShell() {
   const teamId = match ? Number(match[1]) : 0;
   const team = useTeam(teamId).data;
   const label = pageLabel(location.pathname);
+  const { team: teamItems, account: accountItems } = buildNavigation(teamId, {
+    unacked: unackedAnnouncements,
+    inbox: inboxTotal,
+  });
   const avatarUser = me.data ? { name: me.data.display_name, color: me.data.avatar_color, url: me.data.avatar_url } : null;
 
   const closeSidebar = () => setSidebarOpen(false);
@@ -60,36 +44,6 @@ export function AppShell() {
     queryClient.clear();
     navigate("/login", { replace: true });
   };
-
-  type NavItem = { to: string; label: string; icon: IconName; end?: boolean; badge?: number };
-  const navItems: NavItem[] = teamId
-    ? [
-        { to: `/app/teams/${teamId}/calendar`, label: "团队日历", icon: "calendar" },
-        { to: `/app/teams/${teamId}/tasks`, label: "任务看板", icon: "tasks" },
-        { to: `/app/teams/${teamId}/announcements`, label: "团队通告", icon: "bell", badge: unackedAnnouncements },
-        { to: `/app/teams/${teamId}/resources`, label: "资源空间", icon: "document" },
-        { to: `/app/teams/${teamId}/members`, label: "团队成员", icon: "users" },
-        { to: `/app/teams/${teamId}/settings`, label: "团队设置", icon: "settings" },
-        { to: "/app/notifications", label: "通知", icon: "bell", badge: inboxTotal },
-        { to: "/app/profile", label: "个人资料", icon: "user" },
-        { to: "/app/me/calendar", label: "我的日程", icon: "user" },
-        { to: "/app/tutorial", label: "新手教程", icon: "help" },
-        { to: "/app/about", label: "关于", icon: "info" },
-      ]
-    : [
-        { to: "/app", label: "我的团队", icon: "users", end: true },
-        { to: "/app/notifications", label: "通知", icon: "bell", badge: inboxTotal },
-        { to: "/app/me/calendar", label: "我的日程", icon: "calendar" },
-        { to: "/app/profile", label: "个人资料", icon: "user" },
-        { to: "/app/tutorial", label: "新手教程", icon: "help" },
-        { to: "/app/about", label: "关于", icon: "info" },
-      ];
-  // 按路由归属分区，而不是按数组下标：团队路由永远留在“团队”区，
-  // 避免以后往团队区插菜单时把“团队设置”挤到“账户”下面。
-  const inTeamSection = (item: NavItem) =>
-    teamId ? item.to.startsWith(`/app/teams/${teamId}`) : item.to === "/app";
-  const teamItems = navItems.filter(inTeamSection);
-  const accountItems = navItems.filter(item => !inTeamSection(item));
 
   return (
     <div className="app-shell">
@@ -166,17 +120,13 @@ export function AppShell() {
         <div className="sidebar-spacer" />
 
         <div className="sidebar-user">
-          <Avatar className="avatar" {...(avatarUser ?? { name: "", color: "#4f46e5" })} />
+          <Avatar className="avatar" {...(avatarUser ?? { name: "", color: COLORS.brand })} />
           <span className="user-meta">
             <strong className="header-name" title={me.data?.username}>
               {me.data?.display_name ?? (me.isPending ? "加载中…" : "未登录")}
             </strong>
             <small>
-              {team?.my_role === "owner"
-                ? "Owner"
-                : team?.my_role === "admin"
-                  ? "Admin"
-                  : "成员"}
+              {team ? ROLE_LABELS[team.my_role] : "成员"}
             </small>
           </span>
           <button type="button" className="icon-btn" onClick={handleLogout} aria-label="退出" title="退出">
@@ -206,7 +156,7 @@ export function AppShell() {
             <button type="button" className="btn btn-ghost" onClick={toggleAi}>{aiVisible ? "隐藏 AI" : "显示 AI 助手"}</button>
             <LiveStatus />
             <Link to="/app/profile" className="topbar-user" aria-label="账户" onClick={closeSidebar}>
-              <Avatar className="avatar" {...(avatarUser ?? { name: "", color: "#4f46e5" })} />
+              <Avatar className="avatar" {...(avatarUser ?? { name: "", color: COLORS.brand })} />
             </Link>
           </div>
         </header>

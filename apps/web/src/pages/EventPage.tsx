@@ -1,27 +1,22 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { deleteEvent, formatTime, getEvent, listMembers, removeParticipant, respond, type EventScope, type Participant, type Rsvp } from "@teamsync/shared";
+import { deleteEvent, formatTime, getEvent, listMembers, NOTE_MAX, removeParticipant, respond, type EventScope, type Participant, type Rsvp } from "@teamsync/shared";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { BackToCalendar } from "../components/BackToCalendar";
+import { useConfirm } from "../components/ConfirmDialog";
 import EventEditor from "../components/EventEditor";
 import { MessageThread } from "../components/MessageThread";
 import { useMe, useTeam } from "../hooks/useSession";
 import { useNow } from "../hooks/useNow";
 import { useAction } from "../hooks/useWork";
 import { friendlyMessage } from "../lib/errors";
-
-const RESPONSE_LABEL: Record<Rsvp, string> = {
-  pending: "待回应",
-  accepted: "接受",
-  tentative: "待定",
-  declined: "拒绝",
-};
+import { RSVP_LABELS } from "../lib/copy";
 
 function ResponseChip({ response, needsConfirmation }: { response: Rsvp; needsConfirmation?: boolean }) {
   if (response === "pending") {
-    return <span className="rsvp-chip pending">{needsConfirmation ? "待重新确认" : "待回应"}</span>;
+    return <span className="rsvp-chip pending">{needsConfirmation ? "待重新确认" : RSVP_LABELS.pending}</span>;
   }
-  return <span className={`rsvp-chip ${response}`}>{RESPONSE_LABEL[response]}</span>;
+  return <span className={`rsvp-chip ${response}`}>{RSVP_LABELS[response]}</span>;
 }
 
 export default function EventPage() {
@@ -31,6 +26,7 @@ export default function EventPage() {
   const members = useQuery({queryKey:["members",teamId], queryFn: () => listMembers(teamId)});
   const team = useTeam(teamId).data; const me = useMe().data; const action = useAction();
   const navigate = useNavigate(); const [editing,setEditing] = useState(false);
+  const { confirm, confirmDialog } = useConfirm();
   const [scope,setScope] = useState<EventScope>("this");
   const [rsvpNote, setRsvpNote] = useState("");
   const queryClient = useQueryClient();
@@ -47,11 +43,11 @@ export default function EventPage() {
   // 只有普通参与者能自己回应；组织者由后端拒绝（ORGANIZER_CANNOT_DECLINE），这里也不给按钮。
   const canRespond = open && Boolean(mine) && !mine?.is_organizer && event.created_by !== me?.id;
 
-  const cancelEvent = () => {
+  const cancelEvent = async () => {
     const hint = event.series_id
       ? `确定取消${({this:"仅本次",future:"本次及以后",all:"整个系列"})[scope]}的活动，并通知参与者？`
       : "确定取消这个活动，并通知参与者？";
-    if (!window.confirm(hint)) return;
+    if (!(await confirm({ title: "取消活动", message: hint, confirmLabel: "取消活动", tone: "danger" }))) return;
     // 合并“取消/删除”后，取消＝软删除 + 通知 + 支持重复系列范围。
     void action.run(async () => {
       await deleteEvent(id, scope);
@@ -84,7 +80,7 @@ export default function EventPage() {
                       setRsvpNote("");
                     }).then(refresh).catch(() => {})}
                   >
-                    {RSP_LABEL[r]}
+                    {RSVP_LABELS[r]}
                   </button>
                 );
               })}
@@ -102,8 +98,13 @@ export default function EventPage() {
               aria-label={`移除 ${p.display_name} 的邀请`}
               title="移除邀请"
               disabled={action.pending}
-              onClick={() => {
-                if (window.confirm(`确定移除 ${p.display_name} 的邀请？`)) {
+              onClick={async () => {
+                if (await confirm({
+                  title: "移除邀请",
+                  message: `确定移除 ${p.display_name} 的邀请？`,
+                  confirmLabel: "移除",
+                  tone: "danger",
+                })) {
                   void action.run(() => removeParticipant(id, p.user_id)).then(refresh).catch(() => {});
                 }
               }}
@@ -147,7 +148,7 @@ export default function EventPage() {
         <span>附一句（可选，仅组织者与你自己可见）</span>
         <input
           value={rsvpNote}
-          maxLength={500}
+          maxLength={NOTE_MAX}
           onChange={e => setRsvpNote(e.target.value)}
           placeholder="例如：我会迟到 10 分钟"
           aria-label="回应附言"
@@ -166,7 +167,6 @@ export default function EventPage() {
       />
     </div>
     {editing && <EventEditor teamId={teamId} timezone={zone} members={members.data?.items || []} current={event} currentUserId={me?.id} onClose={() => setEditing(false)} />}
+    {confirmDialog}
   </section>;
 }
-
-const RSP_LABEL = { accepted: "接受", tentative: "待定", declined: "拒绝" } as const;

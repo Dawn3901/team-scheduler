@@ -12,6 +12,7 @@ export const USER: UserSummary = {
   username: "lin",
   display_name: "林",
   avatar_color: "#4F46E5",
+  timezone: "Asia/Shanghai",
 };
 
 export const TEAM: TeamSummary = {

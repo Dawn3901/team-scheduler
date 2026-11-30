@@ -8,13 +8,12 @@ from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session
 
+from app.constants import TASK_HORIZON_DAYS
 from app.models import User
 from app.services.my_tasks import my_tasks
 from app.services.personal import list_range
 from app.services.team_feed import my_team_events
 from app.services.work import now_utc, timestamp
-
-TASK_HORIZON_DAYS = 30
 
 
 def agenda(db: Session, user: User, start: datetime, end: datetime) -> dict:

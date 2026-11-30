@@ -1,10 +1,12 @@
+import { DOCUMENT_CONTENT_MAX } from "@teamsync/shared";
+
 /**
  * RESOURCE-2：表格数据模型与 CSV 转换（纯函数，便于单测）。
  * 与 server/app/services/documents.py 的限制一致：≤ 20 列、≤ 200 行、≤ 100 KB。
  */
 export const MAX_COLUMNS = 20;
 export const MAX_ROWS = 200;
-export const MAX_BYTES = 100_000;
+export const MAX_BYTES = DOCUMENT_CONTENT_MAX;
 
 export interface SheetColumn { id: string; title: string }
 export interface SheetRow { id: string; cells: Record<string, string> }

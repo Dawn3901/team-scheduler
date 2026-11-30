@@ -4,12 +4,15 @@ import {
   shiftDate,
   toUtc,
   updatePersonalEvent,
+  DESCRIPTION_MAX,
+  PERSONAL_LOCATION_MAX,
+  TITLE_MAX,
   type PersonalEvent,
 } from "@teamsync/shared";
 import { useState } from "react";
 
-import { useEscapeKey } from "../hooks/useEscapeKey";
 import { useAction } from "../hooks/useWork";
+import { Modal } from "./Modal";
 
 /** 个人日程编辑弹窗（CR-013）：已移除“参与团队忙闲”开关，默认 share_busy=true。 */
 export default function PersonalEventDialog({
@@ -28,7 +31,6 @@ export default function PersonalEventDialog({
   onSaved: () => void | Promise<void>;
 }) {
   const action = useAction();
-  useEscapeKey(!action.pending, onClose);
   const [defaults] = useState(() => {
     const start = initialStart ?? new Date().toISOString();
     const end = initialEnd ?? new Date(Date.parse(start) + 3600000).toISOString();
@@ -36,14 +38,7 @@ export default function PersonalEventDialog({
   });
 
   return (
-    <div className="modal-backdrop">
-      <section
-        className="work-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-label={event ? "编辑个人事件" : "新建个人事件"}
-      >
-        <h3>{event ? "编辑个人事件" : "新建个人事件"}</h3>
+    <Modal title={event ? "编辑个人事件" : "新建个人事件"} onClose={onClose}>
         <form
           className="work-form"
           onSubmit={submitEvent => {
@@ -75,7 +70,7 @@ export default function PersonalEventDialog({
         >
           <label>
             标题
-            <input name="title" maxLength={100} defaultValue={event?.title} required autoFocus />
+            <input name="title" maxLength={TITLE_MAX} defaultValue={event?.title} required autoFocus />
           </label>
           <label>
             开始时间
@@ -101,11 +96,11 @@ export default function PersonalEventDialog({
           </label>
           <label>
             地点
-            <input name="location" maxLength={200} defaultValue={event?.location ?? ""} />
+            <input name="location" maxLength={PERSONAL_LOCATION_MAX} defaultValue={event?.location ?? ""} />
           </label>
           <label>
             描述
-            <textarea name="description" maxLength={2000} defaultValue={event?.description ?? ""} />
+            <textarea name="description" maxLength={DESCRIPTION_MAX} defaultValue={event?.description ?? ""} />
           </label>
           <p className="muted">
             个人日程默认以“忙碌”参与团队忙闲，队友只能看到时间段、看不到标题（CR-013 起不再提供逐条开关）。
@@ -119,7 +114,6 @@ export default function PersonalEventDialog({
             </button>
           </div>
         </form>
-      </section>
-    </div>
+    </Modal>
   );
 }

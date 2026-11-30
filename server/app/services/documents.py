@@ -7,6 +7,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.constants import DOCUMENT_CONTENT_MAX, DOCUMENT_TITLE_MAX
 from app.deps import TeamContext
 from app.errors import ApiError
 from app.models import TeamDocument, TeamDocumentFile, User, now_utc
@@ -15,7 +16,7 @@ from app.services import storage
 from app.services.work import text_value, timestamp
 
 KINDS = {"markdown", "spreadsheet", "file"}
-SPREADSHEET_MAX_BYTES = 100_000
+SPREADSHEET_MAX_BYTES = DOCUMENT_CONTENT_MAX
 SPREADSHEET_MAX_ROWS = 200
 SPREADSHEET_MAX_COLUMNS = 20
 
@@ -87,13 +88,13 @@ def list_documents(
 
 
 def _validate(payload: DocumentCreate, *, allow_file: bool = False) -> str:
-    title = text_value(payload.title, 100, required=True)
+    title = text_value(payload.title, DOCUMENT_TITLE_MAX, required=True)
     if payload.kind not in KINDS:
         raise ApiError(422, "UNPROCESSABLE_ENTITY", "资源类型不正确")
     if payload.kind == "file" and not allow_file:
         raise ApiError(422, "UNPROCESSABLE_ENTITY", "文件资源请使用上传接口")
-    if len(payload.content) > 100000:
-        raise ApiError(422, "UNPROCESSABLE_ENTITY", "文档正文最多100000个字符")
+    if len(payload.content) > DOCUMENT_CONTENT_MAX:
+        raise ApiError(422, "UNPROCESSABLE_ENTITY", f"文档正文最多{DOCUMENT_CONTENT_MAX}个字符")
     if payload.kind == "spreadsheet":
         _validate_sheet(payload.content)
     return title

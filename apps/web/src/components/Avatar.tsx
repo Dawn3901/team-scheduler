@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from "react";
 
+import { COLORS } from "../lib/tokens";
+
 interface AvatarProps {
   name: string;
   color?: string | null;
@@ -23,7 +25,7 @@ export function Avatar({ name, color, url, className = "avatar", style, title }:
     setLastUrl(url);
     setBroken(false);
   }
-  const fallback = (color ?? "#4f46e5") || "#4f46e5";
+  const fallback = (color ?? COLORS.brand) || COLORS.brand;
   if (url && !broken) {
     return (
       <img

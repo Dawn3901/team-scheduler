@@ -49,8 +49,17 @@ def test_register_returns_201_token_and_safe_user(client: TestClient, db: Sessio
     body = response.json()
     assert body["token_type"] == "bearer"
     # CR-015：新增可空的 avatar_url（未上传头像时为 null）。
-    assert set(body["user"]) == {"id", "username", "display_name", "avatar_color", "avatar_url"}
+    # 个人日历修复：新增只读 timezone（IANA），旧客户端可忽略。
+    assert set(body["user"]) == {
+        "id",
+        "username",
+        "display_name",
+        "avatar_color",
+        "timezone",
+        "avatar_url",
+    }
     assert body["user"]["avatar_url"] is None
+    assert body["user"]["timezone"] == "Asia/Shanghai"
     assert body["user"]["username"] == "lin"
     assert "password" not in response.text
     assert "password_hash" not in response.text
@@ -160,6 +169,20 @@ def test_me_returns_current_user(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert response.json() == register.json()["user"]
+
+
+def test_me_returns_configured_timezone(client: TestClient, db: Session) -> None:
+    register = _register(client)
+    token = register.json()["access_token"]
+    user = db.scalar(select(User).where(User.username == "lin"))
+    assert user is not None
+    user.timezone = "America/New_York"
+    db.commit()
+
+    response = client.get("/api/v1/auth/me", headers=_auth_headers(token))
+
+    assert response.status_code == 200
+    assert response.json()["timezone"] == "America/New_York"
 
 
 def test_me_rejects_malformed_token(client: TestClient) -> None:

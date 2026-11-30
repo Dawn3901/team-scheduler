@@ -1,7 +1,7 @@
 """P0 活动、任务输入；业务校验在 service 中执行。"""
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -70,6 +70,96 @@ class TaskPatch(BaseModel):
     due_at: datetime | None = None
     priority: Literal["low", "normal", "high"] | None = None
     status: Literal["todo", "doing", "done"] | None = None
+
+
+RsvpValue = Literal["pending", "accepted", "declined", "tentative"]
+TaskStatus = Literal["todo", "doing", "done"]
+TaskPriority = Literal["low", "normal", "high"]
+
+
+class ParticipantOut(BaseModel):
+    user_id: int
+    display_name: str
+    response: RsvpValue
+    is_organizer: bool
+    needs_confirmation: bool
+    note: str | None = None
+
+
+class EventOut(BaseModel):
+    id: int
+    series_id: int | None = None
+    original_start: str | None = None
+    team_id: int
+    title: str
+    description: str | None = None
+    start_at: str
+    end_at: str
+    all_day: bool
+    location: str | None = None
+    color: str
+    visibility: Literal["team", "private"]
+    status: Literal["confirmed", "cancelled"]
+    created_by: int
+    updated_at: str
+    my_needs_confirmation: bool
+    my_response: RsvpValue | None = None
+    participants: list[ParticipantOut]
+    # 系列操作会附带；普通单个活动不返回，由 response_model_exclude_unset 省略。
+    series_count: int | None = None
+    affected_count: int | None = None
+
+
+class EventListOut(BaseModel):
+    items: list[EventOut]
+    total: int
+
+
+class ParticipantListOut(BaseModel):
+    items: list[ParticipantOut]
+    total: int
+
+
+class TaskOut(BaseModel):
+    id: int
+    team_id: int
+    title: str
+    description: str | None = None
+    assignee_id: int | None = None
+    assignee_name: str | None = None
+    dependency_ids: list[int]
+    blocked_by: list[int]
+    blocked: bool
+    dependency_warnings: list[str]
+    due_at: str
+    priority: TaskPriority
+    status: TaskStatus
+    overdue: bool
+    created_by: int
+    completed_at: str | None = None
+    waiting_reason: str | None = None
+    updated_at: str
+
+
+class TaskListOut(BaseModel):
+    items: list[TaskOut]
+    total: int
+
+
+class NoticeOut(BaseModel):
+    id: int
+    type: str
+    title: str
+    body: str | None = None
+    payload: dict[str, Any]
+    read_at: str | None = None
+    created_at: str
+
+
+class NoticeListOut(BaseModel):
+    items: list[NoticeOut]
+    total: int
+    unread_count: int
 
 
 class RoleRequest(BaseModel):

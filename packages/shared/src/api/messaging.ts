@@ -1,3 +1,4 @@
+import { MESSAGE_PAGE_SIZE, PAGE_SIZE } from "../limits";
 import type { Paginated } from "../types";
 import { request } from "./client";
 
@@ -40,7 +41,7 @@ const send = <T>(path: string, method: string, body?: unknown) =>
 
 export const listEventMessages = (eventId: number, beforeId?: number | null) =>
   request<MessagePage>(
-    `/events/${eventId}/messages?limit=50${beforeId ? `&before_id=${beforeId}` : ""}`,
+    `/events/${eventId}/messages?limit=${MESSAGE_PAGE_SIZE}${beforeId ? `&before_id=${beforeId}` : ""}`,
   );
 
 export const createEventMessage = (eventId: number, data: MessageInput) =>
@@ -48,7 +49,7 @@ export const createEventMessage = (eventId: number, data: MessageInput) =>
 
 export const listTaskMessages = (taskId: number, beforeId?: number | null) =>
   request<MessagePage>(
-    `/tasks/${taskId}/messages?limit=50${beforeId ? `&before_id=${beforeId}` : ""}`,
+    `/tasks/${taskId}/messages?limit=${MESSAGE_PAGE_SIZE}${beforeId ? `&before_id=${beforeId}` : ""}`,
   );
 
 export const createTaskMessage = (taskId: number, data: MessageInput) =>
@@ -81,7 +82,7 @@ export interface AnnouncementInput {
 
 export const listAnnouncements = (teamId: number, offset = 0) =>
   request<Paginated<Announcement> & { unacked_count: number }>(
-    `/teams/${teamId}/announcements?limit=20&offset=${offset}`,
+    `/teams/${teamId}/announcements?limit=${PAGE_SIZE}&offset=${offset}`,
   );
 export const getAnnouncement = (id: number) => request<Announcement>(`/announcements/${id}`);
 export const createAnnouncement = (teamId: number, data: AnnouncementInput) =>

@@ -1,4 +1,4 @@
-import { deleteAvatar, updateProfile, uploadAvatar } from "@teamsync/shared";
+import { AVATAR_MAX_BYTES, DISPLAY_NAME_MAX, deleteAvatar, updateProfile, uploadAvatar } from "@teamsync/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Avatar } from "../components/Avatar";
@@ -8,8 +8,8 @@ import { friendlyMessage } from "../lib/errors";
 import { useToast } from "../lib/toast";
 
 /** AUTH-8：与后端一致的限制；前端先挡一次，服务端仍会再校验。 */
-const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const ACCEPTED = ["image/jpeg", "image/png", "image/webp"];
+const AVATAR_MAX_MB = AVATAR_MAX_BYTES / (1024 * 1024);
 
 export default function ProfilePage() {
   const me = useMe();
@@ -34,8 +34,8 @@ export default function ProfilePage() {
       setAvatarError("头像只支持 JPG、PNG 或 WebP 图片");
       return;
     }
-    if (file.size > MAX_AVATAR_BYTES) {
-      setAvatarError("头像不能超过 2 MB");
+    if (file.size > AVATAR_MAX_BYTES) {
+      setAvatarError(`头像不能超过 ${AVATAR_MAX_MB} MB`);
       return;
     }
     setUploading(true);
@@ -89,14 +89,14 @@ export default function ProfilePage() {
             onChange={e => { void pickAvatar(e.target.files?.[0]); e.target.value = ""; }}
           />
         </div>
-        <p className="muted profile-avatar-hint">支持 JPG / PNG / WebP，不超过 2 MB；不上传时显示显示名首字。</p>
+        <p className="muted profile-avatar-hint">支持 JPG / PNG / WebP，不超过 {AVATAR_MAX_MB} MB；不上传时显示显示名首字。</p>
         {avatarError ? <p className="profile-avatar-error" role="alert">{avatarError}</p> : null}
       </article>
       <form className="work-form profile-form" key={me.data.id} onSubmit={e => {
         e.preventDefault(); const data = new FormData(e.currentTarget);
         void action.run(() => updateProfile({display_name: String(data.get("name")), avatar_color: String(data.get("color"))})).catch(() => {});
       }}>
-        <label>显示名<input name="name" defaultValue={me.data.display_name} maxLength={50} required /></label>
+        <label>显示名<input name="name" defaultValue={me.data.display_name} maxLength={DISPLAY_NAME_MAX} required /></label>
         <label>首字头像底色<input name="color" type="color" defaultValue={me.data.avatar_color} /></label>
         <button className="btn btn-primary" disabled={action.pending}>保存资料</button>
       </form>

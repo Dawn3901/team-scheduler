@@ -1,5 +1,7 @@
 import type { CalendarEvent, MyTask, Task } from "@teamsync/shared";
 
+import { COLORS, URGENCY } from "./tokens";
+
 /**
  * 日历颜色语义（CAL-6 调整，CR-012 修订）：
  * - 活动：需要参加=蓝、不需要=绿、别人看不到的私密=灰；
@@ -8,12 +10,12 @@ import type { CalendarEvent, MyTask, Task } from "@teamsync/shared";
  * 私密只对“看不到详情的人”才是灰色；我自己创建/参与的私密活动我能看到，按蓝色处理。
  */
 export const CALENDAR_COLORS = {
-  attending: "#2563eb",
-  notAttending: "#16a34a",
-  private: "#6b7280",
-  taskUrgent: "#dc2626",
-  taskSoon: "#eab308",
-  taskNormal: "#ffffff",
+  attending: COLORS.info,
+  notAttending: COLORS.normal,
+  private: COLORS.private,
+  taskUrgent: COLORS.urgent,
+  taskSoon: COLORS.soon,
+  taskNormal: COLORS.surface,
 } as const;
 
 export function isPrivateForViewer(
@@ -47,10 +49,10 @@ export function taskColor(
     return CALENDAR_COLORS.taskNormal;
   }
   const remaining = due - now;
-  if (remaining <= 24 * 60 * 60 * 1000) {
+  if (remaining <= URGENCY.taskUrgentMs) {
     return CALENDAR_COLORS.taskUrgent;
   }
-  if (remaining <= 72 * 60 * 60 * 1000) {
+  if (remaining <= URGENCY.taskSoonMs) {
     return CALENDAR_COLORS.taskSoon;
   }
   return CALENDAR_COLORS.taskNormal;
@@ -74,10 +76,10 @@ export function taskSurface(color: string): string {
 
 export function textColorFor(background: string): string {
   return background === CALENDAR_COLORS.taskNormal || background === CALENDAR_COLORS.taskSoon
-    ? "#111827"
-    : "#ffffff";
+    ? COLORS.ink
+    : COLORS.onDark;
 }
 
 export function borderColorFor(background: string): string {
-  return background === CALENDAR_COLORS.taskNormal ? "#cbd5e1" : background;
+  return background === CALENDAR_COLORS.taskNormal ? COLORS.border : background;
 }

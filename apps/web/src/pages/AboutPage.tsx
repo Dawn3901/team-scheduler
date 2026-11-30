@@ -25,6 +25,14 @@ const features = [
     text: "看板式任务、负责人、优先级、逾期天数；截止日出现在日历“全天”行。",
   },
   {
+    title: "讨论与通告",
+    text: "活动、任务、通告内可讨论并 @ 成员；通告支持置顶、失效时间与“我知道了”回执。",
+  },
+  {
+    title: "资源空间",
+    text: "Markdown 文档、轻量表格与文件共享；保存带版本保护，避免互相覆盖。",
+  },
+  {
     title: "提醒与实时",
     text: "事件前 15 分钟、任务截止前 1 小时提醒；WebSocket 实时刷新，断线自动重连。",
   },
@@ -87,12 +95,13 @@ export default function AboutPage() {
           <Swatch color={CALENDAR_COLORS.taskSoon} label="黄：3 天内截止" />
           <Swatch color={CALENDAR_COLORS.taskNormal} label="白：正常 / 已完成" />
         </div>
+        <p className="muted">「我的日程」另有红=紧急、蓝=活动待回应、绿=正常，同样配有文字标记。</p>
       </section>
 
       <section className="about-section" aria-labelledby="about-limits-title">
         <h2 id="about-limits-title">明确不做的</h2>
         <ul className="about-list">
-          <li>不做 IM、视频会议、附件、评论、多日历。</li>
+          <li>不做自由聊天频道、私信、视频会议、多日历；讨论只在活动/任务/通告内。</li>
           <li>不做离线写入；断网时只读或等待重连。</li>
           <li>不做后台推送；Android 只有本地定时通知。</li>
           <li>不做企业级权限与审计、排班考勤。</li>

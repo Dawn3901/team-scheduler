@@ -1,3 +1,4 @@
+import { PAGE_SIZE } from "../limits";
 import type { Paginated, TeamRole, UserSummary } from "../types";
 import { request } from "./client";
 
@@ -95,7 +96,7 @@ export const updateTask = (id: number, data: Partial<TaskInput> & {status?: Task
 export const completeTask = (id: number) => send<Task>(`/tasks/${id}/complete`, "POST");
 export const reopenTask = (id: number) => send<Task>(`/tasks/${id}/reopen`, "POST");
 export const deleteTask = (id: number) => send<void>(`/tasks/${id}`, "DELETE");
-export const listNotifications = (offset = 0, unread = false) => request<Paginated<Notice> & {unread_count: number}>(`/notifications?limit=20&offset=${offset}&unread_only=${unread}`);
+export const listNotifications = (offset = 0, unread = false) => request<Paginated<Notice> & {unread_count: number}>(`/notifications?limit=${PAGE_SIZE}&offset=${offset}&unread_only=${unread}`);
 export const readNotification = (id: number) => send<void>(`/notifications/${id}/read`, "POST");
 export const readAllNotifications = () => send<void>("/notifications/read-all", "POST");
 export const updateProfile = (data: {display_name: string; avatar_color: string}) => send<UserSummary>("/auth/me", "PATCH", data);

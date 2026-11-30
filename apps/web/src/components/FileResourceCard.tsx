@@ -1,6 +1,8 @@
 import { deleteDocument, documentFileUrl, getToken, type TeamDocument } from "@teamsync/shared";
 import { useState } from "react";
 
+import { useConfirm } from "./ConfirmDialog";
+
 function sizeLabel(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -18,6 +20,7 @@ export default function FileResourceCard({
   onDeleted: () => void;
 }) {
   const [failed, setFailed] = useState(false);
+  const { confirm, confirmDialog } = useConfirm();
   const file = doc.file;
   // 预览/下载链接把令牌放查询参数：<img>/<object>/<a download> 都带不了 Authorization 头。
   const token = getToken();
@@ -42,7 +45,12 @@ export default function FileResourceCard({
             <button
               className="btn btn-ghost"
               onClick={async () => {
-                if (!window.confirm(`确定删除「${doc.title}」？删除后文件将无法恢复。`)) return;
+                if (!(await confirm({
+                  title: "删除文件",
+                  message: `确定删除「${doc.title}」？删除后文件将无法恢复。`,
+                  confirmLabel: "删除",
+                  tone: "danger",
+                }))) return;
                 await deleteDocument(teamId, doc.id, doc.version);
                 onDeleted();
               }}
@@ -81,6 +89,7 @@ export default function FileResourceCard({
           该类型不支持在线预览，请下载后在本地打开。
         </p>
       )}
+    {confirmDialog}
     </section>
   );
 }

@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.constants import TEAM_DESCRIPTION_MAX, TEAM_NAME_MAX
 from app.errors import ApiError
 from app.models import Team, TeamMember, User, now_utc
 from app.schemas import (
@@ -25,8 +26,6 @@ from app.schemas import (
 INVITE_CODE_LENGTH = 8
 INVITE_CODE_ALPHABET = string.ascii_uppercase + string.digits
 _MAX_INVITE_CODE_ATTEMPTS = 5
-TEAM_NAME_MAX = 50
-TEAM_DESCRIPTION_MAX = 2000
 
 # TEAM-4：成员列表按角色 owner → admin → member 排序，同角色按加入时间。
 _ROLE_SORT = case(

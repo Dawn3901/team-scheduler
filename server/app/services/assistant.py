@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.constants import AI_MESSAGE_MAX
 from app.deps import TeamContext
 from app.errors import ApiError
 from app.models import Event, Task, User, now_utc
@@ -21,7 +22,7 @@ from app.services import work
 class Message(BaseModel):
     model_config = ConfigDict(extra="forbid")
     role: Literal["user", "assistant"]
-    content: str = Field(min_length=1, max_length=4000)
+    content: str = Field(min_length=1, max_length=AI_MESSAGE_MAX)
 
 
 class ChatRequest(BaseModel):
@@ -43,7 +44,7 @@ class Draft(BaseModel):
 
 class ChatResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    answer: str = Field(min_length=1, max_length=4000)
+    answer: str = Field(min_length=1, max_length=AI_MESSAGE_MAX)
     draft: Draft | None = None
 
 

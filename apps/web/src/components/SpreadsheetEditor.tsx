@@ -1,5 +1,7 @@
-import { createDocument, updateDocument, type TeamDocument } from "@teamsync/shared";
+import { createDocument, DOCUMENT_TITLE_MAX, SHEET_COLUMN_TITLE_MAX, updateDocument, type TeamDocument } from "@teamsync/shared";
 import { useMemo, useState } from "react";
+
+import { friendlyMessage } from "../lib/errors";
 
 import {
   addColumn,
@@ -60,7 +62,7 @@ export default function SpreadsheetEditor({
       setSaved(`已保存 · 版本 ${result.version}`);
       onSaved(result);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "保存失败");
+      setError(friendlyMessage(err));
     } finally {
       setPending(false);
     }
@@ -95,7 +97,7 @@ export default function SpreadsheetEditor({
           aria-label="表格标题"
           placeholder="例如：第 6 周任务分工"
           value={title}
-          maxLength={100}
+          maxLength={DOCUMENT_TITLE_MAX}
           onChange={event => setTitle(event.target.value)}
           disabled={pending}
         />
@@ -128,7 +130,7 @@ export default function SpreadsheetEditor({
                     <input
                       aria-label="列标题"
                       value={column.title}
-                      maxLength={50}
+                      maxLength={SHEET_COLUMN_TITLE_MAX}
                       onChange={event => update(setColumnTitle(sheet, column.id, event.target.value))}
                     />
                     <button type="button" aria-label="删除此列" onClick={() => update(removeColumn(sheet, column.id))} disabled={sheet.columns.length <= 1}>×</button>

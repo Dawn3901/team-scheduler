@@ -5,12 +5,18 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.constants import (
+    DESCRIPTION_MAX,
+    PERSONAL_LOCATION_MAX,
+    RANGE_MAX_DAYS,
+    TITLE_MAX,
+)
 from app.errors import ApiError
 from app.models import PersonalEvent, TeamMember, User, now_utc
 from app.schemas_personal import PersonalEventCreate, PersonalEventPatch
 from app.services.work import aware_input, text_value, timestamp, validate_range
 
-MAX_RANGE_DAYS = 92
+MAX_RANGE_DAYS = RANGE_MAX_DAYS  # 兼容既有 router 导入
 
 
 def get_owned(db: Session, event_id: int, user: User) -> PersonalEvent:
@@ -102,12 +108,12 @@ def create(db: Session, user: User, payload: PersonalEventCreate) -> PersonalEve
     )
     event = PersonalEvent(
         user_id=user.id,
-        title=text_value(payload.title, 100, required=True),
-        description=text_value(payload.description, 2000),
+        title=text_value(payload.title, TITLE_MAX, required=True),
+        description=text_value(payload.description, DESCRIPTION_MAX),
         start_at=start,
         end_at=end,
         all_day=payload.all_day,
-        location=text_value(payload.location, 200),
+        location=text_value(payload.location, PERSONAL_LOCATION_MAX),
         color=payload.color,
         share_busy=payload.share_busy,
         created_at=now_utc(),
@@ -135,11 +141,11 @@ def patch(
     )
     event.start_at, event.end_at, event.all_day = start, end, bool(all_day)
     if "title" in data:
-        event.title = text_value(data["title"], 100, required=True)
+        event.title = text_value(data["title"], TITLE_MAX, required=True)
     if "description" in data:
-        event.description = text_value(data["description"], 2000)
+        event.description = text_value(data["description"], DESCRIPTION_MAX)
     if "location" in data:
-        event.location = text_value(data["location"], 200)
+        event.location = text_value(data["location"], PERSONAL_LOCATION_MAX)
     if "color" in data:
         event.color = data["color"]
     if "share_busy" in data:

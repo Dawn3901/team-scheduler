@@ -1,15 +1,27 @@
 import { useQuery } from "@tanstack/react-query";
-import { calendarUtc, dateRange, listAgenda, localInput, shiftDate, toUtc } from "@teamsync/shared";
+import {
+  calendarDate,
+  calendarUtc,
+  dateRange,
+  listAgenda,
+  listPersonalEvents,
+  localInput,
+  shiftDate,
+  toUtc,
+  userTimeZone,
+} from "@teamsync/shared";
 import { format, getDay, parse, startOfWeek } from "date-fns";
 import { zhCN } from "date-fns/locale";
 import { useMemo, useState } from "react";
 import { Calendar, dateFnsLocalizer } from "react-big-calendar";
 import "react-big-calendar/lib/css/react-big-calendar.css";
+import { useNavigate } from "react-router-dom";
 
 import CalendarTimeline from "../components/CalendarTimeline";
 import CalendarViewSwitcher from "../components/CalendarViewSwitcher";
 import PersonalEventDialog from "../components/PersonalEventDialog";
 import PersonalTaskList from "../components/PersonalTaskList";
+import { useMe } from "../hooks/useSession";
 import { friendlyMessage } from "../lib/errors";
 import {
   groupTasksByDay,
@@ -17,6 +29,8 @@ import {
   toPersonalItems,
   type PersonalItem,
 } from "../lib/personalItems";
+import { useToast } from "../lib/toast";
+import { COLORS } from "../lib/tokens";
 import type { PersonalEvent } from "@teamsync/shared";
 import type { CSSProperties } from "react";
 
@@ -56,21 +70,33 @@ function readState(): Partial<StoredState> | null {
 
 export default function PersonalCalendarPage() {
   const saved = useMemo(() => readState(), []);
-  const zone = "Asia/Shanghai";
+  const me = useMe().data;
+  // 个人日历跨团队：按用户时区展示；me 尚未返回时先用浏览器时区兜底。
+  const zone = me?.timezone || userTimeZone();
   const [view, setView] = useState<PersonalView>(() =>
     saved?.view === "month" || saved?.view === "tasks" ? saved.view : "week",
   );
-  const [date, setDate] = useState(() => saved?.date ?? localInput(new Date().toISOString(), zone).slice(0, 10));
+  // 记住的日期优先；没有时按当前 zone 推导“今天”。zone 在 me 返回后会变化，
+  // 用派生值而不是 effect 回写，避免 setState-in-effect 和初始日期错位。
+  const [date, setDate] = useState<string | null>(() => saved?.date ?? null);
+  const currentDate = date ?? localInput(new Date().toISOString(), zone).slice(0, 10);
   const [editing, setEditing] = useState<PersonalEvent | "new" | null>(null);
   const [newStart, setNewStart] = useState<string | undefined>();
 
-  const days = dateRange(date, view === "month" ? "month" : "week");
+  const days = dateRange(currentDate, view === "month" ? "month" : "week");
   const from = toUtc(`${days[0]}T00:00`, zone);
   const to = toUtc(`${shiftDate(days[days.length - 1], 1)}T00:00`, zone);
   const agenda = useQuery({
     queryKey: ["agenda", from, to],
     queryFn: () => listAgenda(from, to),
   });
+  // 编辑个人事件需要完整对象；/me/agenda 只返回展示字段，description/color 走 /me/calendar。
+  const personalEvents = useQuery({
+    queryKey: ["personal", "cross", from, to],
+    queryFn: () => listPersonalEvents(from, to),
+    staleTime: 30_000,
+  });
+  const { notify } = useToast();
 
   const remember = (nextView: PersonalView, nextDate: string) => {
     setView(nextView);
@@ -86,13 +112,26 @@ export default function PersonalCalendarPage() {
 
   const withDates = useMemo(
     () =>
-      items.map(item => ({
-        ...item,
-        startDate: new Date(item.start),
-        endDate: item.kind === "task" ? new Date(new Date(item.start).getTime() + 86400000) : new Date(item.end),
-        allDay: item.allDay || item.kind === "task",
-      })),
-    [items],
+      items.map(item => {
+        if (item.kind === "task") {
+          // 任务只占截止日一个“全天”格；不要用 due_at + 24h，否则 23:00 截止会跨两天。
+          const day = localInput(item.start, zone).slice(0, 10);
+          return {
+            ...item,
+            startDate: new Date(`${day}T00:00`),
+            endDate: new Date(`${shiftDate(day, 1)}T00:00`),
+            allDay: true,
+          };
+        }
+        return {
+          ...item,
+          // 与团队日历一致：把 UTC 映射成用户时区的墙上时间，避免随浏览器时区漂移。
+          startDate: calendarDate(item.start, zone),
+          endDate: calendarDate(item.end, zone),
+          allDay: item.allDay,
+        };
+      }),
+    [items, zone],
   );
 
   const timelineItems = useMemo(
@@ -116,37 +155,37 @@ export default function PersonalCalendarPage() {
   );
 
   const shift = (delta: number) => {
-    const base = view === "month" ? date : days[0];
+    const base = view === "month" ? currentDate : days[0];
     remember(view, shiftDate(base, delta * (view === "month" ? 28 : 7)));
   };
 
   const goToday = () => remember(view, localInput(new Date().toISOString(), zone).slice(0, 10));
+  const navigate = useNavigate();
+
+  const openPersonalEvent = async (eventId: number) => {
+    let original = personalEvents.data?.items.find(event => event.id === eventId);
+    if (!original) {
+      const result = await personalEvents.refetch();
+      original = result.data?.items.find(event => event.id === eventId);
+    }
+    if (original) {
+      setEditing(original);
+      return;
+    }
+    notify("无法加载个人事件，请刷新后重试", { tone: "error" });
+  };
 
   const onSelect = (item: PersonalItem) => {
     if (item.kind === "task" && item.task) {
-      window.location.assign(`/app/teams/${item.task.team_id}/tasks?task=${item.task.id}`);
+      navigate(`/app/teams/${item.task.team_id}/tasks?task=${item.task.id}`);
       return;
     }
     if (item.event?.kind === "team_event" && item.event.team_id) {
-      window.location.assign(`/app/teams/${item.event.team_id}/events/${item.event.source_id}`);
+      navigate(`/app/teams/${item.event.team_id}/events/${item.event.source_id}`);
       return;
     }
     if (item.event?.kind === "personal") {
-      const original = agenda.data?.events.find(e => e.id === item.event!.id);
-      if (original) {
-        setEditing({
-          id: original.source_id,
-          title: original.title,
-          description: null,
-          start_at: original.start_at,
-          end_at: original.end_at,
-          all_day: original.all_day,
-          location: original.location,
-          color: null,
-          share_busy: true,
-          updated_at: original.start_at,
-        });
-      }
+      void openPersonalEvent(item.event.source_id);
     }
   };
 
@@ -185,7 +224,7 @@ export default function PersonalCalendarPage() {
         <button type="button" className="icon-btn" aria-label="下一页" onClick={() => shift(1)}>
           <span aria-hidden="true">›</span>
         </button>
-        <CalendarViewSwitcher value={view} options={VIEW_OPTIONS} onChange={next => remember(next, date)} />
+        <CalendarViewSwitcher value={view} options={VIEW_OPTIONS} onChange={next => remember(next, currentDate)} />
         {legend}
       </div>
 
@@ -206,7 +245,7 @@ export default function PersonalCalendarPage() {
           <Calendar
             localizer={localizer}
             culture="zh-CN"
-            date={new Date(`${date}T12:00`)}
+            date={new Date(`${currentDate}T12:00`)}
             view="month"
             views={["month"]}
             events={withDates.map(item => ({ ...item, start: item.startDate, end: item.endDate, color: PERSONAL_COLORS[item.urgency] }))}
@@ -228,7 +267,7 @@ export default function PersonalCalendarPage() {
                   backgroundColor: `color-mix(in srgb, ${color} 12%, white)`,
                   borderColor: `color-mix(in srgb, ${color} 35%, white)`,
                   borderLeft: `3px solid ${color}`,
-                  color: "#111827",
+                  color: COLORS.ink,
                 },
               };
             }}
@@ -269,7 +308,7 @@ export default function PersonalCalendarPage() {
           initialStart={newStart}
           onClose={() => setEditing(null)}
           onSaved={async () => {
-            await agenda.refetch();
+            await Promise.all([agenda.refetch(), personalEvents.refetch()]);
           }}
         />
       ) : null}

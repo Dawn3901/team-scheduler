@@ -6,6 +6,10 @@ import {
   deleteAnnouncement,
   formatTime,
   listAnnouncements,
+  localInput,
+  DESCRIPTION_MAX,
+  TITLE_MAX,
+  toUtc,
   updateAnnouncement,
   type Announcement,
 } from "@teamsync/shared";
@@ -13,7 +17,8 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { Avatar } from "../components/Avatar";
-import { useEscapeKey } from "../hooks/useEscapeKey";
+import { Modal } from "../components/Modal";
+import { useConfirm } from "../components/ConfirmDialog";
 import { useTeam } from "../hooks/useSession";
 import { useAction } from "../hooks/useWork";
 import { friendlyMessage } from "../lib/errors";
@@ -27,11 +32,11 @@ export default function AnnouncementsPage() {
   const queryClient = useQueryClient();
   const { notify } = useToast();
   const action = useAction();
+  const { confirm, confirmDialog } = useConfirm();
   const [composing, setComposing] = useState(false);
   const [editing, setEditing] = useState<Announcement | null>(null);
   const [receiptsFor, setReceiptsFor] = useState<Announcement | null>(null);
   const [error, setError] = useState("");
-  useEscapeKey(Boolean(composing || receiptsFor), () => { setComposing(false); setReceiptsFor(null); });
 
   const query = useQuery({
     queryKey: ["announcements", teamId],
@@ -47,6 +52,13 @@ export default function AnnouncementsPage() {
     await queryClient.invalidateQueries({ queryKey: ["announcements", teamId] });
     await queryClient.invalidateQueries({ queryKey: ["inbox"] });
     await queryClient.invalidateQueries({ queryKey: ["notifications"] });
+  };
+
+  const removeAnnouncement = async (item: Announcement) => {
+    if (!(await confirm({ title: "删除通告", message: `确定删除通告「${item.title}」？`, confirmLabel: "删除", tone: "danger" }))) return;
+    void action.run(() => deleteAnnouncement(item.id))
+      .then(() => { notify("通告已删除", { tone: "success" }); return refresh(); })
+      .catch(() => {});
   };
 
   const ack = useMutation({
@@ -110,8 +122,7 @@ export default function AnnouncementsPage() {
                   <button type="button" className="link-btn" onClick={() => setReceiptsFor(item)}>回执</button>
                   <button type="button" className="link-btn" onClick={() => { setEditing(item); setComposing(true); }}>编辑</button>
                   <button type="button" className="link-btn" disabled={action.pending} onClick={() => {
-                    if (!window.confirm(`确定删除通告「${item.title}」？`)) return;
-                    void action.run(() => deleteAnnouncement(item.id)).then(() => { notify("通告已删除", { tone: "success" }); return refresh(); }).catch(() => {});
+                    void removeAnnouncement(item);
                   }}>删除</button>
                 </span>
               )}
@@ -121,17 +132,31 @@ export default function AnnouncementsPage() {
       </div>
 
       {composing && (
-        <div className="modal-backdrop"><section className="work-dialog" role="dialog" aria-modal="true" aria-label={editing ? "编辑通告" : "发布通告"}>
-          <h3>{editing ? "编辑通告" : "发布通告"}</h3>
+        <Modal
+          title={editing ? "编辑通告" : "发布通告"}
+          onClose={() => { setComposing(false); setEditing(null); }}
+        >
           <form className="work-form" onSubmit={event => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
+            const expires = String(form.get("expires") || "");
+            let expiresAt: string | null = null;
+            if (expires) {
+              try {
+                // 与项目其他 datetime-local 一致：按团队时区解释，而不是浏览器本地时区。
+                expiresAt = toUtc(expires, zone);
+              } catch (err) {
+                // DST 缺失时刻等非法输入：留在弹窗内提示，不要抛到事件处理器外。
+                notify(err instanceof Error ? err.message : "失效时间无效，请重新选择", { tone: "error" });
+                return;
+              }
+            }
             const payload = {
               title: String(form.get("title")),
               body: String(form.get("body")),
               pinned: form.get("pinned") === "on",
               requires_ack: form.get("requires_ack") === "on",
-              expires_at: form.get("expires") ? new Date(String(form.get("expires"))).toISOString() : null,
+              expires_at: expiresAt,
             };
             void action.run(async () => {
               if (editing) await updateAnnouncement(editing.id, payload);
@@ -141,22 +166,25 @@ export default function AnnouncementsPage() {
               notify(editing ? "通告已更新" : "通告已发布", { tone: "success" });
             }).then(refresh).catch(() => {});
           }}>
-            <label>标题<input name="title" maxLength={100} defaultValue={editing?.title} required autoFocus /></label>
-            <label>正文<textarea name="body" maxLength={2000} defaultValue={editing?.body} required rows={5} /></label>
+            <label>标题<input name="title" maxLength={TITLE_MAX} defaultValue={editing?.title} required autoFocus /></label>
+            <label>正文<textarea name="body" maxLength={DESCRIPTION_MAX} defaultValue={editing?.body} required rows={5} /></label>
             <label className="inline-check"><input type="checkbox" name="pinned" defaultChecked={editing?.pinned} />置顶</label>
             <label className="inline-check"><input type="checkbox" name="requires_ack" defaultChecked={editing?.requires_ack ?? true} />需要成员点“我知道了”</label>
-            <label>失效时间（可选）<input type="datetime-local" name="expires" defaultValue={editing?.expires_at ? editing.expires_at.slice(0, 16) : ""} /></label>
+            <label>失效时间（可选）<input type="datetime-local" name="expires" defaultValue={editing?.expires_at ? localInput(editing.expires_at, zone) : ""} /></label>
             <div className="panel-actions">
               <button className="btn btn-primary" disabled={action.pending}>{editing ? "保存" : "发布"}</button>
               <button type="button" className="btn btn-secondary" onClick={() => { setComposing(false); setEditing(null); }}>取消</button>
             </div>
           </form>
-        </section></div>
+        </Modal>
       )}
 
       {receiptsFor && (
-        <div className="modal-backdrop"><section className="work-dialog" role="dialog" aria-modal="true" aria-label="回执名单">
-          <h3>回执：{receiptsFor.title}</h3>
+        <Modal
+          title={`回执：${receiptsFor.title}`}
+          ariaLabel="回执名单"
+          onClose={() => setReceiptsFor(null)}
+        >
           {receipts.isPending && <p>加载中…</p>}
           {receipts.isError && <p role="alert">{friendlyMessage(receipts.error)}</p>}
           {receipts.data && (
@@ -174,8 +202,9 @@ export default function AnnouncementsPage() {
             </>
           )}
           <div className="panel-actions"><button type="button" className="btn btn-secondary" onClick={() => setReceiptsFor(null)}>关闭</button></div>
-        </section></div>
+        </Modal>
       )}
+      {confirmDialog}
     </section>
   );
 }

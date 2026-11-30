@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError, chatWithAssistant, createEvent, listMembers, localInput, type AssistantMessage, type EventInput, type TeamSummary } from "@teamsync/shared";
+import { AI_MESSAGE_MAX, ApiError, chatWithAssistant, createEvent, listMembers, localInput, type AssistantMessage, type EventInput, type TeamSummary } from "@teamsync/shared";
 import { Link } from "react-router-dom";
 import { useTeams } from "../hooks/useSession";
 import { friendlyMessage } from "../lib/errors";
@@ -97,7 +97,7 @@ function Chat({ team }: { team: TeamSummary }) {
     {error && <p role="alert" className="ai-error">{error}</p>}
     <form className="ai-input" onSubmit={e => { e.preventDefault(); void send(input); }}>
       <label className="sr-only" htmlFor="ai-message">给 AI 助手发送消息</label>
-      <textarea id="ai-message" placeholder="询问待办，或描述要创建的活动…" value={input} maxLength={4000} onChange={e => setInput(e.target.value)} disabled={busy} />
+      <textarea id="ai-message" placeholder="询问待办，或描述要创建的活动…" value={input} maxLength={AI_MESSAGE_MAX} onChange={e => setInput(e.target.value)} disabled={busy} />
       <button className="ai-send" aria-label="发送" title="发送消息" disabled={busy || !input.trim()}><span aria-hidden="true">↑</span></button>
     </form>
     <div className="ai-footer">同频 AI · 活动由你确认后创建</div>

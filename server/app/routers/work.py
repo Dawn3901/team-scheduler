@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.constants import AVAILABILITY_RANGE_DAYS, NOTE_MAX, RANGE_MAX_DAYS
 from app.db import get_db
 from app.deps import CurrentUser, MemberContext
 from app.errors import ApiError
@@ -15,10 +16,17 @@ from app.models import Event, EventParticipant, Notification, Task, User, now_ut
 from app.schemas_message import ParticipantNote
 from app.schemas_work import (
     EventCreate,
+    EventListOut,
+    EventOut,
     EventPatch,
     InviteRequest,
+    NoticeListOut,
+    ParticipantListOut,
+    ParticipantOut,
     RsvpRequest,
     TaskCreate,
+    TaskListOut,
+    TaskOut,
     TaskPatch,
 )
 from app.services import dependencies, personal, recurrence
@@ -40,7 +48,7 @@ def ids_query(raw: str | None) -> set[int]:
         raise ApiError(400, "VALIDATION_ERROR", "成员编号格式不正确") from None
 
 
-@router.get("/teams/{team_id}/events")
+@router.get("/teams/{team_id}/events", response_model=EventListOut)
 def list_events(
     ctx: MemberContext,
     user: CurrentUser,
@@ -51,7 +59,7 @@ def list_events(
     limit: Limit = 20,
     offset: Offset = 0,
 ):
-    start, end = service.validate_range(start, end, 92)
+    start, end = service.validate_range(start, end, RANGE_MAX_DAYS)
     ids = ids_query(member_ids)
     events = db.scalars(
         select(Event)
@@ -75,18 +83,27 @@ def list_events(
     }
 
 
-@router.post("/teams/{team_id}/events", status_code=201)
+@router.post(
+    "/teams/{team_id}/events",
+    status_code=201,
+    response_model=EventOut,
+    response_model_exclude_unset=True,
+)
 def create_event(ctx: MemberContext, user: CurrentUser, db: Db, payload: EventCreate):
     return recurrence.create(db, ctx, user, payload)
 
 
-@router.get("/events/{event_id}")
+@router.get("/events/{event_id}", response_model=EventOut)
 def get_event(event_id: int, user: CurrentUser, db: Db):
     event, _ = service.get_resource(db, Event, event_id, user)
     return service.event_out(db, event, user.id)
 
 
-@router.patch("/events/{event_id}")
+@router.patch(
+    "/events/{event_id}",
+    response_model=EventOut,
+    response_model_exclude_unset=True,
+)
 def patch_event(event_id: int, user: CurrentUser, db: Db, payload: EventPatch):
     event, ctx = service.get_resource(db, Event, event_id, user)
     return recurrence.patch(db, event, ctx, user, payload)
@@ -101,7 +118,7 @@ def delete_event(
     return Response(status_code=204)
 
 
-@router.post("/events/{event_id}/participants")
+@router.post("/events/{event_id}/participants", response_model=ParticipantListOut)
 def invite(event_id: int, user: CurrentUser, db: Db, payload: InviteRequest):
     event, ctx = service.get_resource(db, Event, event_id, user)
     return service.invite(db, event, ctx, user, payload.user_ids, payload.note)
@@ -134,7 +151,7 @@ def remove_participant(event_id: int, user_id: int, user: CurrentUser, db: Db):
     return Response(status_code=204)
 
 
-@router.patch("/events/{event_id}/participants/{user_id}")
+@router.patch("/events/{event_id}/participants/{user_id}", response_model=ParticipantOut)
 def update_participant_note(
     event_id: int, user_id: int, user: CurrentUser, db: Db, payload: ParticipantNote
 ):
@@ -148,14 +165,14 @@ def update_participant_note(
     )
     if person is None:
         raise ApiError(404, "NOT_FOUND", "参与者不存在")
-    person.note = service.text_value(payload.note, 500) if payload.note else None
+    person.note = service.text_value(payload.note, NOTE_MAX) if payload.note else None
     db.commit()
     return service.participant_out(
         db, person, viewer_id=user.id, can_manage=service.manages_event(event, db, user.id)
     )
 
 
-@router.patch("/events/{event_id}/rsvp")
+@router.patch("/events/{event_id}/rsvp", response_model=ParticipantOut)
 def rsvp(event_id: int, user: CurrentUser, db: Db, payload: RsvpRequest):
     event, _ = service.get_resource(db, Event, event_id, user)
     return service.rsvp(db, event, user, payload.response, payload.note)
@@ -165,7 +182,7 @@ def rsvp(event_id: int, user: CurrentUser, db: Db, payload: RsvpRequest):
 def availability(
     ctx: MemberContext, user: CurrentUser, db: Db, start: From, end: To, user_ids: str | None = None
 ):
-    start, end = service.validate_range(start, end, 31)
+    start, end = service.validate_range(start, end, AVAILABILITY_RANGE_DAYS)
     ids = ids_query(user_ids) or service.active_ids(db, ctx.team.id)
     service.validate_ids(db, ctx.team.id, ids, "INVALID_PARTICIPANT")
     members = []
@@ -187,7 +204,7 @@ def availability(
     return {"from": service.timestamp(start), "to": service.timestamp(end), "members": members}
 
 
-@router.get("/teams/{team_id}/tasks")
+@router.get("/teams/{team_id}/tasks", response_model=TaskListOut)
 def list_tasks(
     ctx: MemberContext,
     user: CurrentUser,
@@ -208,23 +225,23 @@ def list_tasks(
     return {"items": [service.task_out(db, t) for t in items], "total": total}
 
 
-@router.post("/teams/{team_id}/tasks", status_code=201)
+@router.post("/teams/{team_id}/tasks", status_code=201, response_model=TaskOut)
 def create_task(ctx: MemberContext, user: CurrentUser, db: Db, payload: TaskCreate):
     return service.create_task(db, ctx, user, payload)
 
 
-@router.patch("/tasks/{task_id}")
+@router.patch("/tasks/{task_id}", response_model=TaskOut)
 def patch_task(task_id: int, user: CurrentUser, db: Db, payload: TaskPatch):
     task, ctx = service.get_resource(db, Task, task_id, user)
     return service.patch_task(db, task, ctx, user, payload)
 
 
-@router.post("/tasks/{task_id}/complete")
+@router.post("/tasks/{task_id}/complete", response_model=TaskOut)
 def complete_task(task_id: int, user: CurrentUser, db: Db):
     return patch_task(task_id, user, db, TaskPatch(status="done"))
 
 
-@router.post("/tasks/{task_id}/reopen")
+@router.post("/tasks/{task_id}/reopen", response_model=TaskOut)
 def reopen_task(task_id: int, user: CurrentUser, db: Db):
     return patch_task(task_id, user, db, TaskPatch(status="todo"))
 
@@ -239,7 +256,7 @@ def delete_task(task_id: int, user: CurrentUser, db: Db):
     return Response(status_code=204)
 
 
-@router.get("/notifications")
+@router.get("/notifications", response_model=NoticeListOut)
 def notifications(
     user: CurrentUser, db: Db, unread_only: bool = False, limit: Limit = 20, offset: Offset = 0
 ):

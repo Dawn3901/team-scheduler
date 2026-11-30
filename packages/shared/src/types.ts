@@ -16,6 +16,8 @@ export interface UserSummary {
   avatar_color: string;
   /** AUTH-8：上传头像地址；未上传为 null，前端回退首字母 + avatar_color。 */
   avatar_url?: string | null;
+  /** 用户时区（IANA）；旧服务端可能不返回，前端用浏览器时区兜底。 */
+  timezone?: string;
 }
 
 export type TeamRole = "owner" | "admin" | "member";

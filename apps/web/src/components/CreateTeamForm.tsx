@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createTeam, type TeamSummary } from "@teamsync/shared";
+import { TEAM_DESCRIPTION_MAX, TEAM_NAME_MAX, createTeam, type TeamSummary } from "@teamsync/shared";
 import { useState, type FormEvent } from "react";
 
 import { ErrorBanner } from "../components/ErrorBanner";
@@ -42,11 +42,11 @@ export function CreateTeamForm({ onCancel, onCreated }: CreateTeamFormProps) {
 
     if (!trimmedName) {
       next.name = "请输入团队名称";
-    } else if (countChars(trimmedName) > 50) {
-      next.name = "团队名称不能超过 50 字";
+    } else if (countChars(trimmedName) > TEAM_NAME_MAX) {
+      next.name = `团队名称不能超过 ${TEAM_NAME_MAX} 字`;
     }
-    if (countChars(trimmedDescription) > 2000) {
-      next.description = "团队描述不能超过 2000 字";
+    if (countChars(trimmedDescription) > TEAM_DESCRIPTION_MAX) {
+      next.description = `团队描述不能超过 ${TEAM_DESCRIPTION_MAX} 字`;
     }
 
     setLocalErrors(next);

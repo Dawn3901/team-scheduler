@@ -1,3 +1,4 @@
+import { MESSAGE_MAX } from "@teamsync/shared";
 import { useRef, useState } from "react";
 
 interface MentionMember {
@@ -31,7 +32,7 @@ export function MentionTextarea({
   currentUserId,
   ariaLabel,
   placeholder,
-  maxLength = 2000,
+  maxLength = MESSAGE_MAX,
   rows = 2,
 }: MentionTextareaProps) {
   const ref = useRef<HTMLTextAreaElement>(null);
