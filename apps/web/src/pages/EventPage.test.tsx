@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TEAM, USER, cleanupApp, jsonResponse, mockFetch, renderApp } from "../test/utils";
 
-const START = "2026-12-01T02:00:00Z";
-const END = "2026-12-01T03:00:00Z";
+const START = "2028-12-01T02:00:00Z";
+const END = "2028-12-01T03:00:00Z";
 
 function participant(overrides: Record<string, unknown>) {
   return {

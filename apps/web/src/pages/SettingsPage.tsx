@@ -28,7 +28,7 @@ export default function SettingsPage() {
     <div className="page-head compact">
       <div>
         <p className="eyebrow">团队空间</p>
-        <h2>团队设置</h2>
+        <h1>团队设置</h1>
         <p className="muted">团队资料、邀请码与成员权限。</p>
       </div>
     </div>

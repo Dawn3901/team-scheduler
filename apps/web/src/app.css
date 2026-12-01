@@ -1434,6 +1434,7 @@ body {margin: 0;
   padding: 21px 22px 15px;
 }
 
+.calendar-head h1,
 .calendar-head h2 {
   margin: 3px 0 0;
   font-size: var(--text-heading);
@@ -2797,10 +2798,12 @@ border-radius: 12px 12px 0 0;
   margin-bottom: 0;
 }
 
-.event-detail-head h2 {margin: 6px 0 0;
+.event-detail-head h1,
+.event-detail-head h2 {
+  margin: 6px 0 0;
+  margin-top: var(--space-3);
   font-size: var(--text-heading);
   letter-spacing: -0.02em;
-margin-top: var(--space-3);
 }
 
 /* 新手教程与首次使用提示（W5 / CAL-6 配套） */

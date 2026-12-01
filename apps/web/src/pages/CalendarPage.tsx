@@ -165,7 +165,7 @@ export default function CalendarPage() {
       <div className="calendar-head">
         <div>
           <p className="eyebrow">团队空间</p>
-          <h2>团队日历</h2>
+          <h1>团队日历</h1>
           <p>{periodLabel} · {visibleEvents.length} 个活动 · {members.data?.items.length ?? 0} 位成员</p>
         </div>
         <div className="calendar-tools">

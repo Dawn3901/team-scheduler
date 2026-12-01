@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildNavigation, pageLabel } from "./navigation";
+import { buildNavigation, pageLabel, pageTitle } from "./navigation";
 
 describe("navigation", () => {
   it("面包屑与侧栏共用同一份标签", () => {
@@ -9,6 +9,11 @@ describe("navigation", () => {
     expect(pageLabel("/app/teams/3/events/12")).toBe("活动详情");
     expect(pageLabel("/app/me/calendar")).toBe("我的日程");
     expect(pageLabel("/app/teams/3/unknown")).toBe("我的团队");
+  });
+
+  it("浏览器标题由路由标签和团队名生成", () => {
+    expect(pageTitle("/app/teams/3/calendar", "产品组")).toBe("团队日历 · 产品组");
+    expect(pageTitle("/app/me/calendar")).toBe("我的日程 · 同频");
   });
 
   it("团队/账户分区与角标只在一处生成", () => {

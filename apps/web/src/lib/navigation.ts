@@ -28,6 +28,10 @@ const PAGE_LABELS: Record<string, string> = {
   fallback: "我的团队",
 };
 
+export function pageTitle(pathname: string, teamName?: string | null): string {
+  return `${pageLabel(pathname)} · ${teamName || "同频"}`;
+}
+
 export function pageLabel(pathname: string): string {
   if (pathname.includes("/resources")) return PAGE_LABELS.resources;
   if (/\/events\/\d+/.test(pathname)) return PAGE_LABELS.events;

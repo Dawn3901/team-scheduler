@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 interface AuthLayoutProps {
   title: string;
@@ -8,6 +8,10 @@ interface AuthLayoutProps {
 }
 
 export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProps) {
+  useEffect(() => {
+    document.title = `${title} · 同频`;
+  }, [title]);
+
   return (
     <main className="auth-page">
       <section className="auth-card" aria-labelledby="auth-title">

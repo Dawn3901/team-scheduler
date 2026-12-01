@@ -25,7 +25,7 @@ export default function MembersPage() {
     <div className="page-head compact">
       <div>
         <p className="eyebrow">团队空间</p>
-        <h2>团队成员</h2>
+        <h1>团队成员</h1>
         <p className="muted">{members.data?.items.length ?? 0} 位成员 · 管理角色与邀请码加入</p>
       </div>
     </div>

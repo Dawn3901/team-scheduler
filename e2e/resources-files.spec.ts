@@ -29,7 +29,7 @@ test("团队文件与表格：上传下载、表格编辑与冲突", async ({ pa
     localStorage.setItem("teamsync.tutorial.seen", "1");
   }, owner.access_token);
   await page.goto(base);
-  await expect(page.getByRole("heading", { name: "团队资源空间" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "资源空间" })).toBeVisible();
 
   // 上传图片：列表出现类型徽标，详情内联预览
   const uploaded = page.waitForResponse(r => r.url().endsWith("/documents/files") && r.request().method() === "POST");
