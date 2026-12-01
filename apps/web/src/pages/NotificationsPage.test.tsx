@@ -94,6 +94,36 @@ describe("通知 · 全部动态", () => {
     expect(screen.getByRole("list", { name: "同类通知历史" })).toBeInTheDocument();
     expect(screen.getByText("「评审-旧」时间/地点已变更，请重新确认")).toBeInTheDocument();
   });
+
+  it("时间按用户时区显示，不再写死上海", async () => {
+    overrideDefaults("notifications");
+    const utcUser = { ...USER, timezone: "UTC" };
+    mockFetch((url) => {
+      if (url === "/api/v1/auth/me") return jsonResponse(utcUser);
+      if (url.startsWith("/api/v1/notifications?")) {
+        return jsonResponse({
+          items: [
+            {
+              id: 9,
+              type: "event.updated",
+              title: "「评审」时间已变更",
+              body: null,
+              payload: { team_id: 1, event_id: 12 },
+              read_at: null,
+              created_at: "2026-11-16T10:00:00Z",
+            },
+          ],
+          total: 1,
+          unread_count: 1,
+        });
+      }
+      return jsonResponse({ items: [], total: 0 });
+    });
+
+    renderApp(["/app/notifications?tab=all"]);
+
+    expect(await screen.findByText(/11\/16 10:00/)).toBeInTheDocument();
+  });
 });
 
 describe("通知 · 标签合并", () => {

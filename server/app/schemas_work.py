@@ -164,3 +164,72 @@ class NoticeListOut(BaseModel):
 
 class RoleRequest(BaseModel):
     role: Literal["admin", "member"]
+
+
+# ---------- 忙闲 / 建议 / 依赖图 ----------
+
+
+class BusyBlockOut(BaseModel):
+    start_at: str
+    end_at: str
+    all_day: bool
+    event_id: int | None = None
+    title: str | None = None
+    visibility: Literal["team", "private"]
+    busy: bool
+
+
+class AvailabilityMemberOut(BaseModel):
+    user_id: int
+    display_name: str
+    blocks: list[BusyBlockOut]
+
+
+class AvailabilityOut(BaseModel):
+    from_: str = Field(validation_alias="from", serialization_alias="from")
+    to: str
+    members: list[AvailabilityMemberOut]
+
+
+class WorkingHoursOut(BaseModel):
+    start: str
+    end: str
+    timezone: str
+
+
+class SuggestionOut(BaseModel):
+    start_at: str
+    end_at: str
+    score: float
+    required_free: bool
+    available_member_ids: list[int]
+    missing_optional_ids: list[int]
+    reasons: list[str]
+
+
+class SuggestionsOut(BaseModel):
+    from_: str = Field(validation_alias="from", serialization_alias="from")
+    to: str
+    duration_minutes: int
+    working_hours: WorkingHoursOut
+    suggestions: list[SuggestionOut]
+
+
+class DependencyNodeOut(BaseModel):
+    id: int
+    title: str
+    status: TaskStatus
+    dependency_ids: list[int]
+    blocked_by: list[int]
+    blocked: bool
+    dependency_warnings: list[str]
+
+
+class DependencyEdgeOut(BaseModel):
+    from_: int = Field(validation_alias="from", serialization_alias="from")
+    to: int
+
+
+class DependencyGraphOut(BaseModel):
+    nodes: list[DependencyNodeOut]
+    edges: list[DependencyEdgeOut]

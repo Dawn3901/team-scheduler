@@ -1,8 +1,11 @@
 """个人日历（CR-002 / CAL-9）输入模型；业务校验在 services/personal.py。"""
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.schemas_work import RsvpValue, TaskPriority, TaskStatus
 
 
 class PersonalEventCreate(BaseModel):
@@ -44,3 +47,67 @@ class PersonalEventPatch(BaseModel):
     location: str | None = None
     color: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
     share_busy: bool | None = None
+
+
+# ---------- 跨团队只读投影 / 聚合议程 ----------
+
+
+class TeamEventOut(BaseModel):
+    id: int
+    team_id: int
+    team_name: str
+    title: str
+    start_at: str
+    end_at: str
+    all_day: bool
+    location: str | None = None
+    visibility: Literal["team", "private"]
+    my_response: RsvpValue
+    needs_confirmation: bool
+    local_date: str
+    start_key: str
+    end_key: str
+
+
+class TeamEventFeedOut(BaseModel):
+    attending: list[TeamEventOut]
+    invites: list[TeamEventOut]
+
+
+class PersonalTaskOut(BaseModel):
+    id: int
+    team_id: int
+    team_name: str
+    title: str
+    status: TaskStatus
+    priority: TaskPriority
+    due_at: str
+    overdue: bool
+
+
+class PersonalTaskFeedOut(BaseModel):
+    overdue: list[PersonalTaskOut]
+    upcoming: list[PersonalTaskOut]
+
+
+class AgendaEventOut(BaseModel):
+    id: str
+    source_id: int
+    kind: Literal["personal", "team_event"]
+    title: str
+    start_at: str
+    end_at: str
+    all_day: bool
+    location: str | None = None
+    team_id: int | None = None
+    team_name: str | None = None
+    my_response: RsvpValue | None = None
+    needs_confirmation: bool
+    status: str
+
+
+class AgendaOut(BaseModel):
+    from_: str = Field(validation_alias="from", serialization_alias="from")
+    to: str
+    events: list[AgendaEventOut]
+    tasks: list[PersonalTaskOut]

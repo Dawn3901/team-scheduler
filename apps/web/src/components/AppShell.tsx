@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchInbox, logout } from "@teamsync/shared";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -10,7 +10,7 @@ import LiveStatus from "./LiveStatus";
 import { useMe, useTeam } from "../hooks/useSession";
 import { ROLE_LABELS } from "../lib/copy";
 import { COLORS } from "../lib/tokens";
-import { buildNavigation, pageLabel } from "../lib/navigation";
+import { buildNavigation, pageLabel, pageTitle } from "../lib/navigation";
 
 export function AppShell() {
   const [aiVisible, setAiVisible] = useState(() => localStorage.getItem("teamsync.ai.hidden") !== "true");
@@ -36,6 +36,10 @@ export function AppShell() {
     inbox: inboxTotal,
   });
   const avatarUser = me.data ? { name: me.data.display_name, color: me.data.avatar_color, url: me.data.avatar_url } : null;
+
+  useEffect(() => {
+    document.title = pageTitle(location.pathname, team?.name);
+  }, [location.pathname, team?.name]);
 
   const closeSidebar = () => setSidebarOpen(false);
 

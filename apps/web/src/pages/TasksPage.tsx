@@ -57,7 +57,7 @@ export default function TasksPage() {
     <div className="page-head compact">
       <div>
         <p className="eyebrow">团队空间</p>
-        <h2>任务看板</h2>
+        <h1>任务看板</h1>
         <p className="muted">{tasks.data?.total ?? 0} 项任务 · 截止日会显示在日历</p>
       </div>
       <div className="panel-actions"><button className="btn btn-secondary" onClick={() => setShowGraph(!showGraph)}>依赖关系图</button><button className="btn btn-primary" onClick={() => setEditing("new")}>新建任务</button></div>

@@ -17,7 +17,7 @@ test("团队Markdown文档：新建预览、共享编辑、版本冲突、离开
   const base = `/app/teams/${team.id}/resources`;
   await page.addInitScript(token => { localStorage.setItem("teamsync.token", token); localStorage.setItem("teamsync.ai.hidden", "true"); localStorage.setItem("teamsync.tutorial.seen", "1"); }, owner.access_token);
   await page.goto(base);
-  await expect(page.getByRole("heading", { name: "团队资源空间" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "资源空间" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "让知识留在团队里" })).toBeVisible();
   await page.screenshot({ path: "debug/resources-empty.png", fullPage: true });
   await page.locator(".resource-page-head").getByRole("link", { name: "新建文档" }).click();

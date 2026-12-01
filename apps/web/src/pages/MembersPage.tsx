@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { changeRole, listMembers, removeMember } from "@teamsync/shared";
+import { changeRole, listMembers, localInput, removeMember } from "@teamsync/shared";
 import { useParams } from "react-router-dom";
 import { useTeam } from "../hooks/useSession";
 import { useAction } from "../hooks/useWork";
@@ -11,6 +11,7 @@ import { friendlyMessage } from "../lib/errors";
 export default function MembersPage() {
   const id = Number(useParams().teamId);
   const team = useTeam(id).data;
+  const zone = team?.timezone || "Asia/Shanghai";
   const members = useQuery({queryKey: ["members", id], queryFn: () => listMembers(id)});
   const action = useAction();
   const { confirm, confirmDialog } = useConfirm();
@@ -24,7 +25,7 @@ export default function MembersPage() {
     <div className="page-head compact">
       <div>
         <p className="eyebrow">团队空间</p>
-        <h2>团队成员</h2>
+        <h1>团队成员</h1>
         <p className="muted">{members.data?.items.length ?? 0} 位成员 · 管理角色与邀请码加入</p>
       </div>
     </div>
@@ -35,7 +36,7 @@ export default function MembersPage() {
         <Avatar className="member-avatar" name={m.display_name} url={m.avatar_url} />
         <div className="member-main">
           <div className="member-name"><strong>{m.display_name}</strong><RoleBadge role={m.role} /></div>
-          <p className="muted">加入于 {m.joined_at.slice(0,10)}</p>
+          <p className="muted">加入于 {localInput(m.joined_at, zone).slice(0,10)}</p>
         </div>
         <div className="member-actions">
           {team?.my_role === "owner" && m.role !== "owner" && <button className="btn btn-secondary btn-sm" disabled={action.pending} onClick={() => void action.run(() => changeRole(id, m.user_id, m.role === "admin" ? "member" : "admin")).catch(() => {})}>{m.role === "admin" ? "取消管理员" : "设为管理员"}</button>}

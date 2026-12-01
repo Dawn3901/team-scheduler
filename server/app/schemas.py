@@ -139,3 +139,7 @@ class TeamMemberOut(BaseModel):
 class TeamMemberListOut(BaseModel):
     items: list[TeamMemberOut]
     total: int
+
+
+class InviteCodeOut(BaseModel):
+    invite_code: str

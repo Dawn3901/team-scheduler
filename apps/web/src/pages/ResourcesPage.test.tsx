@@ -28,6 +28,14 @@ it("编辑预览及保存团队文档", async () => {
   fireEvent.click(screen.getByRole("button", { name: "保存文档" }));
   expect(await screen.findByText("版本 2 · 已保存")).toBeVisible();
 });
+it("正文按码点计数，不按 UTF-16 长度", async () => {
+  mockWorkspace(); renderApp(["/app/teams/1/resources/1"]);
+  fireEvent.click(await screen.findByRole("button", { name: "编辑文档" }));
+  fireEvent.change(screen.getByLabelText("Markdown 正文"), { target: { value: "😀" } });
+  expect(screen.getByText("1 / 100,000 字符")).toBeVisible();
+  expect(screen.getByLabelText("Markdown 正文")).not.toHaveAttribute("maxlength");
+});
+
 it("冲突保留草稿，拒绝丢弃时仍可继续编辑", async () => {
   mockWorkspace(true); vi.stubGlobal("confirm", vi.fn(() => false));
   renderApp(["/app/teams/1/resources/1"]);

@@ -37,6 +37,7 @@ describe("顶部面包屑", () => {
     expect(breadcrumb).toHaveTextContent("个人空间");
     expect(breadcrumb).toHaveTextContent("我的日程");
     expect(breadcrumb).not.toHaveTextContent("团队日历");
+    expect(document.title).toBe("我的日程 · 同频");
   });
 
   it("团队日历仍显示团队名 > 团队日历", async () => {
@@ -53,6 +54,8 @@ describe("顶部面包屑", () => {
       expect(document.querySelector(".breadcrumb")).toHaveTextContent(TEAM.name);
     });
     expect(document.querySelector(".breadcrumb")).toHaveTextContent("团队成员");
+    expect(document.title).toContain("团队成员");
+    expect(document.title).toContain(TEAM.name);
   });
 });
 

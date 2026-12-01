@@ -11,10 +11,13 @@ from app.db import get_db
 from app.deps import CurrentUser
 from app.models import now_utc
 from app.schemas_personal import (
+    AgendaOut,
     PersonalEventCreate,
     PersonalEventListOut,
     PersonalEventOut,
     PersonalEventPatch,
+    PersonalTaskFeedOut,
+    TeamEventFeedOut,
 )
 from app.services import personal
 from app.services.agenda import agenda
@@ -46,26 +49,26 @@ def patch_event(event_id: int, user: CurrentUser, db: Db, payload: PersonalEvent
     return personal.event_out(personal.patch(db, event, user, payload))
 
 
-@router.delete("/me/events/{event_id}", status_code=204)
+@router.delete("/me/events/{event_id}", status_code=204, response_model=None)
 def delete_event(event_id: int, user: CurrentUser, db: Db):
     personal.delete(db, personal.get_owned(db, event_id, user))
     return Response(status_code=204)
 
 
-@router.get("/me/team-events")
+@router.get("/me/team-events", response_model=TeamEventFeedOut)
 def team_events(user: CurrentUser, db: Db, start: From, end: To):
     """CR-011：跨团队“我要参加/待回应”的活动，只读视图，不复制数据。"""
     start, end = validate_range(start, end, personal.MAX_RANGE_DAYS)
     return my_team_events(db, user, start, end)
 
 
-@router.get("/me/tasks")
+@router.get("/me/tasks", response_model=PersonalTaskFeedOut)
 def my_open_tasks(user: CurrentUser, db: Db):
     """CR-012：跨团队指派给我的逾期与 30 天内任务（只读）。"""
     return my_tasks(db, user, now_utc() + timedelta(days=TASK_HORIZON_DAYS))
 
 
-@router.get("/me/agenda")
+@router.get("/me/agenda", response_model=AgendaOut)
 def my_agenda(user: CurrentUser, db: Db, start: From, end: To):
     """CR-013：个人日历聚合议程（个人事件 + 我参加的团队活动 + 我的任务）。"""
     start, end = validate_range(start, end, personal.MAX_RANGE_DAYS)

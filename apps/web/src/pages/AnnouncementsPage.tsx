@@ -72,7 +72,7 @@ export default function AnnouncementsPage() {
       <div className="page-head compact">
         <div>
           <p className="eyebrow">团队空间</p>
-          <h2>团队通告</h2>
+          <h1>团队通告</h1>
           <p className="muted">
             {query.data?.total ?? 0} 条 · {query.data?.unacked_count ?? 0} 条待我确认
           </p>

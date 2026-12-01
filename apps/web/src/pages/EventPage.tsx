@@ -119,7 +119,7 @@ export default function EventPage() {
 
   return <section className="panel event-detail">
     <div className="event-detail-head">
-      <div><BackToCalendar teamId={teamId} /><h2>{event.title}</h2></div>
+      <div><BackToCalendar teamId={teamId} /><h1>{event.title}</h1></div>
       {edit && (
         <div className="event-head-actions">
           {event.series_id ? (
