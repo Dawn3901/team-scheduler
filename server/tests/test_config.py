@@ -46,6 +46,20 @@ def test_settings_validator_resolves_database_url() -> None:
     ).resolve()
 
 
+def test_trust_proxy_headers_defaults_off() -> None:
+    settings = Settings(secret_key="test", _env_file=None)
+
+    assert settings.trust_proxy_headers is False
+
+
+def test_trust_proxy_headers_reads_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TRUST_PROXY_HEADERS", "1")
+    assert Settings(secret_key="test", _env_file=None).trust_proxy_headers is True
+
+    monkeypatch.setenv("TRUST_PROXY_HEADERS", "0")
+    assert Settings(secret_key="test", _env_file=None).trust_proxy_headers is False
+
+
 def test_missing_secret_key_has_actionable_hint(monkeypatch: pytest.MonkeyPatch) -> None:
     class NoEnvFileSettings(Settings):
         model_config = SettingsConfigDict(env_file=None, extra="ignore")

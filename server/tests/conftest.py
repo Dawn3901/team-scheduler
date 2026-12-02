@@ -22,6 +22,7 @@ from app.db import Base, SessionLocal, engine  # noqa: E402
 from app.errors import register_exception_handlers  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Team, TeamMember, User  # noqa: E402
+from app.services.login_rate_limit import login_rate_limiter  # noqa: E402
 from tests.factories import create_team, create_team_member, create_user  # noqa: E402
 
 
@@ -40,6 +41,14 @@ def _clean_database(_test_database: None) -> Generator[None, None, None]:
     with engine.begin() as connection:
         for table in reversed(Base.metadata.sorted_tables):
             connection.execute(table.delete())
+
+
+@pytest.fixture(autouse=True)
+def _reset_login_rate_limit() -> Generator[None, None, None]:
+    """AUTH-7 的计数是全局单例；每个用例前后清零，避免顺序依赖。"""
+    login_rate_limiter.reset_all()
+    yield
+    login_rate_limiter.reset_all()
 
 
 @pytest.fixture()

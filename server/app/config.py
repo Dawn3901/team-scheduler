@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     team_timezone: str = "Asia/Shanghai"
     access_token_expire_days: int = 7
     log_level: str = "INFO"
+    # AUTH-7：仅当服务在可信反向代理之后才读 X-Forwarded-For 作为客户端 IP；
+    # 直连/局域网部署保持 False，避免客户端伪造 IP 绕过登录限流。
+    trust_proxy_headers: bool = False
     # W5-05：单进程部署时由 FastAPI 托管 apps/web/dist；默认关闭，开发仍用 Vite。
     serve_web: bool = False
     web_dist: str = str(ROOT_DIR / "apps" / "web" / "dist")
