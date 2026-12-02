@@ -92,6 +92,9 @@ function createWindow(): BrowserWindow {
     show: !SMOKE_TEST,
     backgroundColor: "#f6f7fb",
     title: APP_NAME,
+    // Windows/Linux 的默认应用菜单（File/Edit/View/Window）与产品 UI 重复；
+    // 退出、显示/隐藏统一走托盘菜单。macOS 保留系统菜单（Cmd+Q 等依赖它）。
+    autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
@@ -335,6 +338,12 @@ async function runSmokeTest(window: BrowserWindow): Promise<void> {
   const nav = await window.webContents.executeJavaScript('window.__nav');
   console.log(`NAVIGATE_OK=${Boolean(nav && nav.eventId === 2 && nav.teamId === 1)}`);
 
+  const appMenu = Menu.getApplicationMenu();
+  console.log(`APP_MENU=${appMenu ? "present" : "none"}`);
+  if (process.platform !== "darwin" && appMenu) {
+    throw new Error("Windows/Linux 不应显示应用菜单栏");
+  }
+
   window.close();
   await new Promise((resolve) => setTimeout(resolve, 150));
   const hidden = !mainWindow?.isVisible();
@@ -343,7 +352,7 @@ async function runSmokeTest(window: BrowserWindow): Promise<void> {
   const shown = Boolean(mainWindow?.isVisible());
 
   console.log(
-    `SMOKE_OK url=${window.webContents.getURL()} loginPageRendered=true tray=${Boolean(tray)} trayError=${trayError ?? ""} bridge=${JSON.stringify(bridge)} trayToggleHidden=${hidden} trayToggleShown=${shown}`,
+    `SMOKE_OK url=${window.webContents.getURL()} loginPageRendered=true tray=${Boolean(tray)} trayError=${trayError ?? ""} bridge=${JSON.stringify(bridge)} trayToggleHidden=${hidden} trayToggleShown=${shown} appMenu=${Menu.getApplicationMenu() ? "present" : "none"}`,
   );
   app.quit();
 }
@@ -373,6 +382,10 @@ if (!gotSingleInstanceLock) {
   registerIpc();
 
   app.whenReady().then(async () => {
+    // 去掉 Windows/Linux 默认应用菜单栏；托盘菜单不受影响。
+    if (process.platform !== "darwin") {
+      Menu.setApplicationMenu(null);
+    }
     protocol.handle("app", serveWebAsset);
     createTray();
     mainWindow = createWindow();
