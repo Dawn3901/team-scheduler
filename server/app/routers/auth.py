@@ -2,16 +2,18 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.deps import CurrentUser
+from app.errors import ApiError
 from app.models import User
 from app.schemas import AuthResponse, LoginRequest, RegisterRequest, UpdateMeRequest, UserOut
 from app.security import create_access_token
 from app.services.auth import authenticate_user, register_user, update_user_profile
 from app.services.avatars import avatar_url
+from app.services.login_rate_limit import client_ip, login_rate_limiter
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -39,9 +41,19 @@ def register(
 @router.post("/login", response_model=AuthResponse)
 def login(
     payload: LoginRequest,
+    request: Request,
     db: Annotated[Session, Depends(get_db)],
 ) -> AuthResponse:
-    user = authenticate_user(db, payload)
+    ip = client_ip(request)
+    login_rate_limiter.check(ip, payload.username)
+    try:
+        user = authenticate_user(db, payload)
+    except ApiError as exc:
+        # 用户不存在与密码错误同一 code，都计入失败；其他异常不计数。
+        if exc.code == "INVALID_CREDENTIALS":
+            login_rate_limiter.record_failure(ip, payload.username)
+        raise
+    login_rate_limiter.reset(ip, payload.username)
     return _auth_response(user.id, user.username, _user_out(user))
 
 

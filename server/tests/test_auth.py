@@ -2,6 +2,7 @@
 
 import logging
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
@@ -9,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.models import User
 from app.security import create_access_token, decode_access_token, verify_password
+from app.services import login_rate_limit as login_rate_limit_module
 
 PASSWORD = "correct-horse"
 
@@ -143,6 +145,87 @@ def test_login_wrong_password_is_401(client: TestClient) -> None:
 
     assert response.status_code == 401
     assert response.json()["code"] == "INVALID_CREDENTIALS"
+
+
+def test_login_rate_limited_after_five_failures(client: TestClient) -> None:
+    """AUTH-7：同一 IP + 用户名 5 次/分钟；第 6 次在密码校验前返回 429。"""
+    assert _register(client).status_code == 201
+    for _ in range(5):
+        assert _login(client, password="wrong-password").status_code == 401
+
+    response = _login(client, password="wrong-password")
+
+    assert response.status_code == 429
+    assert response.json()["code"] == "RATE_LIMITED"
+    # 5 次 bcrypt 失败本身耗时约 1 秒，剩余窗口可能是 59 或 60 秒。
+    assert 1 <= int(response.headers["Retry-After"]) <= 60
+    # 窗口内即使密码正确也拒绝，避免用正确密码探测限流状态或绕过。
+    assert _login(client).status_code == 429
+
+
+def test_login_rate_limit_is_per_username(client: TestClient) -> None:
+    assert _register(client, username="lin").status_code == 201
+    assert _register(client, username="chen").status_code == 201
+    for _ in range(5):
+        assert _login(client, username="lin", password="wrong-password").status_code == 401
+
+    assert _login(client, username="lin", password="wrong-password").status_code == 429
+    assert _login(client, username="chen").status_code == 200
+
+
+def test_login_success_resets_failure_window(client: TestClient) -> None:
+    assert _register(client).status_code == 201
+    for _ in range(4):
+        assert _login(client, password="wrong-password").status_code == 401
+
+    assert _login(client).status_code == 200
+
+    for _ in range(5):
+        assert _login(client, password="wrong-password").status_code == 401
+    assert _login(client, password="wrong-password").status_code == 429
+
+
+def test_login_rate_limit_applies_to_unknown_user(client: TestClient) -> None:
+    """未知用户也计数，避免通过响应差异枚举用户名或绕过限流。"""
+    for _ in range(5):
+        assert _login(client, username="nobody", password="wrong-password").status_code == 401
+
+    response = _login(client, username="nobody", password="wrong-password")
+
+    assert response.status_code == 429
+    assert response.json()["code"] == "RATE_LIMITED"
+
+
+def test_login_rate_limit_uses_forwarded_ip_when_trusted(
+    client: TestClient, monkeypatch,
+) -> None:
+    """TRUST_PROXY_HEADERS=1 时按 X-Forwarded-For 最后一跳区分客户端。"""
+    monkeypatch.setattr(
+        login_rate_limit_module,
+        "get_settings",
+        lambda: SimpleNamespace(trust_proxy_headers=True),
+    )
+    assert _register(client).status_code == 201
+
+    first_ip = {"X-Forwarded-For": "198.51.100.7, 10.0.0.1"}
+    for _ in range(5):
+        assert client.post(
+            "/api/v1/auth/login",
+            json={"username": "lin", "password": "wrong-password"},
+            headers=first_ip,
+        ).status_code == 401
+    assert client.post(
+        "/api/v1/auth/login",
+        json={"username": "lin", "password": "wrong-password"},
+        headers=first_ip,
+    ).status_code == 429
+
+    # 另一个客户端 IP 的同名用户不受影响。
+    assert client.post(
+        "/api/v1/auth/login",
+        json={"username": "lin", "password": PASSWORD},
+        headers={"X-Forwarded-For": "198.51.100.8"},
+    ).status_code == 200
 
 
 def test_login_unknown_user_uses_same_error(client: TestClient) -> None:
