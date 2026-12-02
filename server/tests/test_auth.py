@@ -157,7 +157,8 @@ def test_login_rate_limited_after_five_failures(client: TestClient) -> None:
 
     assert response.status_code == 429
     assert response.json()["code"] == "RATE_LIMITED"
-    assert response.headers["Retry-After"] == "60"
+    # 5 次 bcrypt 失败本身耗时约 1 秒，剩余窗口可能是 59 或 60 秒。
+    assert 1 <= int(response.headers["Retry-After"]) <= 60
     # 窗口内即使密码正确也拒绝，避免用正确密码探测限流状态或绕过。
     assert _login(client).status_code == 429
 

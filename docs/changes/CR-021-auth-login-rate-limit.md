@@ -63,5 +63,6 @@
 - 定向 pytest：`tests/test_login_rate_limit.py`、`tests/test_auth.py`、`tests/test_config.py` → **43 passed**；
 - 全量 pytest：**257 passed**（0 失败）；
 - `ruff check server` → **All checks passed**；
+- CI 首轮失败：接口测试把 `Retry-After` 固定断言为 `60`，而 5 次 bcrypt 校验本身耗时约 1 秒时实际返回 `59`；已改为校验 `1 ≤ Retry-After ≤ 60`，精确的 `60`/`45` 秒由固定时钟单元测试覆盖，避免时间抖动。
 - 前端无改动；不需要重新构建 Web。
 - 未在 Windows `server/.venv` 复跑；验收机建议再跑一次 `make check` 并记录。
