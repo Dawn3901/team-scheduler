@@ -8,9 +8,11 @@ import FileResourceCard from "../components/FileResourceCard";
 import MarkdownPreview from "../components/MarkdownPreview";
 import SpreadsheetEditor from "../components/SpreadsheetEditor";
 import UploadFileDialog from "../components/UploadFileDialog";
+import { useFileDrop } from "../hooks/useFileDrop";
 import { useTeam } from "../hooks/useSession";
 import { friendlyMessage } from "../lib/errors";
 import { countChars, exceedsCharLimit } from "../lib/text";
+import { UPLOAD_FORMATS_TEXT, UPLOAD_MAX_MB } from "../lib/uploads";
 import "./ResourcesPage.css";
 
 const emptyDocument: TeamDocument = { id: 0, team_id: 0, kind: "markdown", title: "", content: "", excerpt: "", version: 0, created_by: 0, updated_by: 0, creator_name: "", editor_name: "", created_at: "", updated_at: "", can_delete: false, file: null };
@@ -99,7 +101,14 @@ export default function ResourcesPage() {
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
   const [offset, setOffset] = useState(0);
-  const [uploading, setUploading] = useState(false);
+  const [upload, setUpload] = useState<{ file: File | null; error: string } | null>(null);
+  const pageDrop = useFileDrop(files => {
+    if (files.length > 1) {
+      setUpload({ file: null, error: "一次只能上传一个文件，请逐个拖入。" });
+      return;
+    }
+    if (files.length === 1) setUpload({ file: files[0], error: "" });
+  }, !upload);
   const navigate = useNavigate();
   const isNew = documentId === "new";
   const isNewSheet = documentId === "new-sheet";
@@ -108,8 +117,8 @@ export default function ResourcesPage() {
   const documents = useQuery({ queryKey: ["team-documents", teamId, "list", q, offset], queryFn: () => listDocuments(teamId, q, offset) });
   const readOnlyRoute = isNew || isNewSheet;
   const detail = useQuery({ queryKey: ["team-documents", teamId, "detail", id], queryFn: () => getDocument(teamId, id), enabled: !readOnlyRoute && Number.isInteger(id) && id > 0 });
-  return <section className="resource-space">
-    <header className="resource-page-head"><div><p className="eyebrow">TEAM KNOWLEDGE</p><h1>资源空间</h1><p>把团队的想法与共识，写在一起。</p></div><div className="resource-head-actions"><Link className="btn btn-primary" to={`${base}/new`}><Icon name="plus" />新建文档</Link><Link className="btn btn-secondary" to={`${base}/new-sheet`}>新建表格</Link><button className="btn btn-secondary" type="button" onClick={() => setUploading(true)}>上传文件</button></div></header>
+  return <section className="resource-space" {...pageDrop.handlers}>
+    <header className="resource-page-head"><div><p className="eyebrow">TEAM KNOWLEDGE</p><h1>资源空间</h1><p>把团队的想法与共识，写在一起。也可以把文件拖到这里上传。</p></div><div className="resource-head-actions"><Link className="btn btn-primary" to={`${base}/new`}><Icon name="plus" />新建文档</Link><Link className="btn btn-secondary" to={`${base}/new-sheet`}>新建表格</Link><button className="btn btn-secondary" type="button" onClick={() => setUpload({ file: null, error: "" })}>上传文件</button></div></header>
     <div className="resource-layout">
       <aside className="resource-library" aria-label="团队文档列表"><div className="resource-library-head"><strong>全部文档</strong><span>{documents.data?.total ?? 0}</span></div>
         <form className="resource-search" onSubmit={e => { e.preventDefault(); setQ(search.trim()); setOffset(0); }}><input aria-label="搜索文档标题" placeholder="搜索文档标题…" value={search} maxLength={SEARCH_MAX} onChange={e => { setSearch(e.target.value); if (!e.target.value) { setQ(""); setOffset(0); } }} /><button type="submit" aria-label="搜索文档">搜索</button></form>
@@ -124,12 +133,20 @@ export default function ResourcesPage() {
         {isNewSheet ? <SpreadsheetEditor key={`${teamId}-new-sheet`} teamId={teamId} doc={null} isNew onSaved={async saved => { navigate(`${base}/${saved.id}`, { replace: true }); await documents.refetch(); }} /> : isNew ? <DocumentEditor key={`${teamId}-new`} teamId={teamId} doc={emptyDocument} isNew zone={team?.timezone || "Asia/Shanghai"} /> : !documentId ? <div className="resource-empty"><span><Icon name="document" /></span><p className="eyebrow">A PLACE FOR YOUR IDEAS</p><h2>让知识留在团队里</h2><p>会议纪要、项目说明、协作约定…<br />从一份 Markdown 文档开始，把经验变成共识。</p><Link className="btn btn-primary" to={`${base}/new`}>创建第一份文档</Link><small>支持标题、列表、代码块、表格与安全链接预览</small></div> : detail.isPending && Number.isInteger(id) && id > 0 ? <p className="resource-list-note">正在打开文档…</p> : detail.data ? (detail.data.kind === "spreadsheet" ? <SpreadsheetEditor key={`${teamId}-${id}`} teamId={teamId} doc={detail.data} isNew={false} onSaved={async saved => { client.setQueryData(["team-documents", teamId, "detail", saved.id], saved); await documents.refetch(); }} /> : detail.data.kind === "file" ? <FileResourceCard key={`${teamId}-${id}`} teamId={teamId} doc={detail.data} onDeleted={async () => { navigate(base, { replace: true }); await documents.refetch(); }} /> : <DocumentEditor key={`${teamId}-${id}`} teamId={teamId} doc={detail.data} isNew={false} zone={team?.timezone || "Asia/Shanghai"} />) : <div className="resource-empty" role="alert"><h2>文档无法打开</h2><p>{detail.error ? friendlyMessage(detail.error) : "文档地址无效"}</p><Link to={base}>返回资源空间</Link>{detail.isError && <button className="btn btn-secondary" onClick={() => void detail.refetch()}>重试</button>}</div>}
       </div>
     </div>
-    {uploading && (
+    {pageDrop.dragging && (
+      <div className="resource-drop-overlay" role="status">
+        <strong>释放以上传文件</strong>
+        <span>支持 {UPLOAD_FORMATS_TEXT}，单个文件不超过 {UPLOAD_MAX_MB} MB</span>
+      </div>
+    )}
+    {upload && (
       <UploadFileDialog
         teamId={teamId}
-        onClose={() => setUploading(false)}
+        initialFile={upload.file}
+        initialError={upload.error}
+        onClose={() => setUpload(null)}
         onUploaded={async saved => {
-          setUploading(false);
+          setUpload(null);
           client.setQueryData(["team-documents", teamId, "detail", saved.id], saved);
           navigate(`${base}/${saved.id}`, { replace: true });
           await documents.refetch();
