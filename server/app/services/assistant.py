@@ -1,12 +1,14 @@
 """AI-1：只读团队上下文与活动草稿；模型没有数据库写权限。"""
 
+import ipaddress
 import json
 from datetime import timedelta
 from typing import Literal
 from urllib.error import URLError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -18,6 +20,10 @@ from app.models import Event, Task, User, now_utc
 from app.schemas_work import EventCreate
 from app.services import work
 
+DEFAULT_AI_BASE_URL = "https://api.deepseek.com"
+DEFAULT_AI_MODEL = "deepseek-chat"
+BLOCKED_AI_HOSTS = {"metadata.google.internal"}
+
 
 class Message(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -25,9 +31,24 @@ class Message(BaseModel):
     content: str = Field(min_length=1, max_length=AI_MESSAGE_MAX)
 
 
+class ProviderCredentials(BaseModel):
+    """用户自带 OpenAI 兼容服务配置；只用于本次请求，不落库、不写日志。"""
+
+    model_config = ConfigDict(extra="forbid")
+    api_key: SecretStr
+    base_url: str = Field(default=DEFAULT_AI_BASE_URL)
+    model: str = Field(default=DEFAULT_AI_MODEL, min_length=1, max_length=100)
+
+    @field_validator("base_url", "model")
+    @classmethod
+    def _strip_text(cls, value: str) -> str:
+        return value.strip()
+
+
 class ChatRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     messages: list[Message] = Field(min_length=1, max_length=20)
+    provider: ProviderCredentials | None = None
 
 
 class Draft(BaseModel):
@@ -48,13 +69,79 @@ class ChatResponse(BaseModel):
     draft: Draft | None = None
 
 
-def complete(messages: list[dict]) -> str:
-    settings = get_settings()
-    if not settings.openai_api_key or not settings.openai_api_key.get_secret_value():
-        raise ApiError(503, "AI_UNAVAILABLE", "AI 未配置，请在服务端 .env 设置 OPENAI_API_KEY")
+def _validate_public_https_url(raw: str) -> str:
+    """用户提供的 Base URL 只允许公网 HTTPS，降低 SSRF 风险。"""
+    value = raw.strip().rstrip("/")
+    if not value or len(value) > 500:
+        raise ApiError(422, "VALIDATION_ERROR", "AI 服务地址不合法")
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        raise ApiError(422, "VALIDATION_ERROR", "AI 服务地址不合法") from None
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ApiError(422, "VALIDATION_ERROR", "AI 服务地址必须是 HTTPS 公网地址")
+    host = parsed.hostname.lower()
+    if host in BLOCKED_AI_HOSTS or host == "localhost" or host.endswith(".localhost"):
+        raise ApiError(422, "VALIDATION_ERROR", "AI 服务地址必须是 HTTPS 公网地址")
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        # 公网域名应至少包含一个点；拒绝内网短主机名与单标签主机名。
+        if "." not in host:
+            raise ApiError(422, "VALIDATION_ERROR", "AI 服务地址必须是 HTTPS 公网地址") from None
+    else:
+        if (
+            address.is_private
+            or address.is_loopback
+            or address.is_link_local
+            or address.is_reserved
+            or address.is_unspecified
+            or address.is_multicast
+        ):
+            raise ApiError(422, "VALIDATION_ERROR", "AI 服务地址必须是 HTTPS 公网地址")
+    return value
+
+
+def _resolve_provider(provider: ProviderCredentials | None) -> tuple[str, str, str]:
+    if provider is None:
+        settings = get_settings()
+        key = (
+            settings.openai_api_key.get_secret_value().strip()
+            if settings.openai_api_key
+            else ""
+        )
+        if not key:
+            raise ApiError(
+                503,
+                "AI_UNAVAILABLE",
+                "AI 未配置：请由管理员在服务端 .env 设置 OPENAI_API_KEY，"
+                "或在本机 AI 助手中填写自己的 API Key",
+            )
+        return key, settings.openai_base_url.rstrip("/"), settings.openai_model
+    key = provider.api_key.get_secret_value().strip()
+    if not key or len(key) > 512 or "\r" in key or "\n" in key:
+        raise ApiError(
+            422,
+            "VALIDATION_ERROR",
+            "API Key 不能为空、超过 512 字符或包含换行",
+        )
+    if not provider.model:
+        raise ApiError(422, "VALIDATION_ERROR", "模型名称不能为空")
+    return key, _validate_public_https_url(provider.base_url), provider.model
+
+
+def complete(messages: list[dict], provider: ProviderCredentials | None = None) -> str:
+    api_key, base_url, model = _resolve_provider(provider)
     body = json.dumps(
         {
-            "model": settings.openai_model,
+            "model": model,
             "messages": messages,
             "response_format": {"type": "json_object"},
             "max_tokens": 2000,
@@ -62,10 +149,10 @@ def complete(messages: list[dict]) -> str:
         }
     ).encode()
     request = Request(
-        settings.openai_base_url.rstrip("/") + "/chat/completions",
+        base_url.rstrip("/") + "/chat/completions",
         data=body,
         headers={
-            "Authorization": "Bearer " + settings.openai_api_key.get_secret_value(),
+            "Authorization": "Bearer " + api_key,
             "Content-Type": "application/json",
         },
         method="POST",
@@ -79,7 +166,7 @@ def complete(messages: list[dict]) -> str:
     except (URLError, TimeoutError, OSError, ValueError, KeyError, IndexError, TypeError):
         # 不回传供应商响应/异常，避免泄漏密钥、请求正文和内部地址。
         raise ApiError(
-            503, "AI_UNAVAILABLE", "AI 服务暂不可用，请检查服务端密钥、余额或网络后重试"
+            503, "AI_UNAVAILABLE", "AI 服务暂不可用，请检查 API Key、余额或网络后重试"
         ) from None
 
 
@@ -171,7 +258,7 @@ def chat(db: Session, ctx: TeamContext, user: User, payload: ChatRequest) -> Cha
     ]
     messages.extend(message.model_dump() for message in payload.messages)
     try:
-        result = ChatResponse.model_validate_json(complete(messages))
+        result = ChatResponse.model_validate_json(complete(messages, payload.provider))
         if result.draft:
             data = EventCreate.model_validate(result.draft.model_dump()).model_dump()
             work.validate_event(data, ctx.team.timezone)
