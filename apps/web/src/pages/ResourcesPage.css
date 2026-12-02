@@ -4,6 +4,7 @@
   --res-line-soft: #eeedf5;
   --res-line-faint: #f0edf5;
   --res-accent: #4338ca;
+  position: relative;
   width: 100%; min-width: 0; color: #30364b;
 }
 .resource-page-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin: 4px 0 27px; }
@@ -106,3 +107,23 @@
 .resource-sheet tbody th button { border: 0; background: transparent; color: #cbd5e1; cursor: pointer; }
 .resource-file-preview { width: 100%; max-height: 70vh; border: 1px solid var(--res-line); border-radius: var(--radius-md); object-fit: contain; }
 .resource-file-note { color: #64748b; }
+
+/* RESOURCE-3：拖拽上传 */
+.resource-drop-overlay {
+  position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center;
+  justify-content: flex-start; gap: var(--space-3); padding: 16vh var(--space-6) 0; border: 2px dashed var(--res-accent);
+  border-radius: var(--radius-3xl); background: rgba(238, 242, 255, .9); text-align: center; pointer-events: none;
+}
+.resource-drop-overlay strong { font-size: var(--text-title); font-weight: 650; color: var(--res-accent); }
+.resource-drop-overlay span { max-width: 32em; font-size: var(--text-body-sm); line-height: 1.7; color: #5b5f86; }
+.resource-dropzone {
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-3); margin: 0 0 var(--space-6);
+  padding: 22px 16px; border: 2px dashed #c7c9e8; border-radius: var(--radius-lg); background: #f8f9ff;
+  text-align: center; transition: border-color .15s, background .15s;
+}
+.resource-dropzone.is-dragging { border-color: var(--res-accent); background: #eef2ff; }
+.resource-dropzone-hint { margin: 0; font-size: var(--text-body-sm); color: #6b6f92; }
+@media (max-width: 700px) {
+  .resource-drop-overlay { padding-top: 12vh; }
+  .resource-dropzone { padding: 16px 12px; }
+}
