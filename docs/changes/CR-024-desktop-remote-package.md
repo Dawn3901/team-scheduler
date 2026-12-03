@@ -16,7 +16,7 @@
 - 支持配置优先级：`--server-url=`（兼容旧 `--web-url=`）> `TEAMSYNC_SERVER_URL`（兼容旧 `TEAMSYNC_WEB_URL`）> `desktop.config.json`。
 - 保留 `--local` 参数，用 `app://` 加载本地 `apps/web/dist`，用于离线 UI 冒烟；不改变旧本地模式代码。
 - 安装包强制 HTTPS；只允许站点根地址，拒绝 URL 中的账号密码、路径、查询参数和锚点。
-- 新增 `electron-builder` 配置：Windows x64 NSIS 安装包 + portable 单文件；输出到根目录 `release/`；无原生模块，关闭 `@electron/rebuild`。
+- 新增 `electron-builder` 配置：Windows x64 NSIS 安装包 + portable 单文件；输出到根目录 `release/`；无原生模块，关闭 `@electron/rebuild`；复用已安装 Electron，避免重复下载。
 - 新增纯函数 `serverConfig.ts` 与 Node 内置测试，覆盖 HTTPS/HTTP、配置优先级和账号密码拒绝。
 - 不修改 HTTP API、WS 类型、数据库、迁移或服务端代码。
 
