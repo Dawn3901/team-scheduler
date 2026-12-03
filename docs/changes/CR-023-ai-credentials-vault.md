@@ -57,7 +57,8 @@ DELETE /me/ai-credentials   # 204
 
 ### 2.6 XSS 防护边界
 
-- 保留现有 CSP（`script-src 'self'`）、React 转义和只生成 React 节点的 Markdown 渲染；不引入 `dangerouslySetInnerHTML`。
+- Web CSP 收紧：`script-src-attr 'none'`、`connect-src 'self'`、`frame-src 'none'`、`worker-src 'self'`；保留 `object-src 'self'` 供 PDF 预览。React 转义和只生成 React 节点的 Markdown 渲染不变，不引入 `dangerouslySetInnerHTML`。
+- 依赖审计：CI 增加 `pip-audit` + `pnpm audit --prod`；漏洞优先升级，无法立即修复的登记 `security/audit-exemptions.json`（负责人 + 到期日），未登记豁免阻塞合并。
 - 服务端凭证库降低“Key 被偷”的影响面，但不能阻止 XSS 代用户调用 AI；限流、CSP、依赖审计仍需保留。
 
 ## 3. 契约与迁移
