@@ -1,5 +1,0 @@
-packages:
-  - "apps/*"
-  - "packages/*"
-minimumReleaseAgeExclude:
-  - electron@45.2.1

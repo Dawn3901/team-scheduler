@@ -2,15 +2,21 @@
 
 用法：python scripts/init_env.py
 - 已存在 .env 时不覆盖；
-- 否则复制 .env.example，并把 SECRET_KEY 替换为随机值。
+- 否则复制 .env.example，并生成 SECRET_KEY 与 AI_CREDENTIAL_KEY。
 """
 
 from __future__ import annotations
 
+import base64
 import secrets
 from pathlib import Path
 
 SECRET_BYTES = 48
+AI_CREDENTIAL_KEY_BYTES = 32
+
+
+def _generate_ai_key() -> str:
+    return base64.b64encode(secrets.token_bytes(AI_CREDENTIAL_KEY_BYTES)).decode()
 
 
 def init_env(root: Path) -> tuple[Path, bool]:
@@ -25,13 +31,21 @@ def init_env(root: Path) -> tuple[Path, bool]:
 
     lines: list[str] = []
     replaced = False
+    ai_key_generated = False
     for line in example_path.read_text(encoding="utf-8").splitlines():
         if line.startswith("SECRET_KEY="):
             line = f"SECRET_KEY={secrets.token_urlsafe(SECRET_BYTES)}"
             replaced = True
+        elif line.startswith("AI_CREDENTIAL_KEY=") and not line.removeprefix(
+            "AI_CREDENTIAL_KEY="
+        ).strip():
+            line = f"AI_CREDENTIAL_KEY={_generate_ai_key()}"
+            ai_key_generated = True
         lines.append(line)
     if not replaced:
         lines.append(f"SECRET_KEY={secrets.token_urlsafe(SECRET_BYTES)}")
+    if not ai_key_generated:
+        lines.append(f"AI_CREDENTIAL_KEY={_generate_ai_key()}")
 
     env_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     env_path.chmod(0o600)
@@ -46,7 +60,10 @@ def main() -> int:
         print(exc)
         return 1
     if created:
-        print(f"已生成 {env_path}（SECRET_KEY 为随机值，可按需修改）。")
+        print(
+            f"已生成 {env_path}（SECRET_KEY 与 AI_CREDENTIAL_KEY 均为随机值）。\n"
+            "AI_CREDENTIAL_KEY 用于解密用户 AI Key，请单独离线备份，不要与数据库放在同一份备份里。"
+        )
     else:
         print(f"{env_path} 已存在，跳过。")
     return 0

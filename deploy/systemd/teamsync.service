@@ -1,0 +1,25 @@
+[Unit]
+Description=TeamSync API and Web
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=teamsync
+Group=teamsync
+WorkingDirectory=/opt/teamsync/server
+EnvironmentFile=/opt/teamsync/.env
+ExecStart=/opt/teamsync/server/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/teamsync
+UMask=0077
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

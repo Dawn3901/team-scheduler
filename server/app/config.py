@@ -66,10 +66,10 @@ class Settings(BaseSettings):
     # AUTH-7：仅当服务在可信反向代理之后才读 X-Forwarded-For 作为客户端 IP；
     # 直连/局域网部署保持 False，避免客户端伪造 IP 绕过登录限流。
     trust_proxy_headers: bool = False
-    # W5-05：单进程部署时由 FastAPI 托管 apps/web/dist；默认关闭，开发仍用 Vite。
+    # 单进程部署时由 FastAPI 托管本分支的 web/；默认关闭。
     serve_web: bool = False
-    web_dist: str = str(ROOT_DIR / "apps" / "web" / "dist")
-    # make seed 的演示账号密码；不设时种子脚本会明确报错。
+    web_dist: str = str(ROOT_DIR / "web")
+    # 演示种子密码；不设时 app.seed 会明确报错。
     seed_password: str | None = None
     # 上传头像目录（AUTH-8）：默认 server/data/avatars，随数据库一起备份。
     avatar_dir: str = str(SERVER_DIR / "data" / "avatars")

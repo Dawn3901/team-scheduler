@@ -1,0 +1,12 @@
+# TeamSync：IP + HTTP 临时部署（没有域名/TLS）
+# 正式公网请改成 teamsync.example.com 并启用 Caddy 自动 HTTPS。
+
+:80 {
+    encode zstd gzip
+
+    request_body {
+        max_size 25MB
+    }
+
+    reverse_proxy 127.0.0.1:8000
+}

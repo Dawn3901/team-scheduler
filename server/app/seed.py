@@ -1,6 +1,6 @@
 """W1-09/W2-07：可重复的演示种子（3 用户 + 1 团队 + 5 活动 + 2 任务）。
 
-用法：make seed（幂等补齐）；make seed-reset（先删演示业务数据再重建）
+用法：.venv/bin/python -m app.seed（幂等补齐）；加 --reset 先删演示业务数据再重建
 约束：
 - 密码来自 .env 的 SEED_PASSWORD，不写死在代码里；
 - 重复执行不产生重复用户/团队/成员/演示活动；
@@ -409,7 +409,7 @@ def main(argv: list[str] | None = None) -> int:
     settings = get_settings()
     if not settings.seed_password:
         print(
-            "缺少 SEED_PASSWORD：请在 .env 中设置（参考 .env.example），再执行 make seed。",
+            "缺少 SEED_PASSWORD：请在 .env 中设置（参考 .env.example），再执行 .venv/bin/python -m app.seed。",
             file=sys.stderr,
         )
         return 1
