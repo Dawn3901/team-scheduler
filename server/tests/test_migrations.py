@@ -25,6 +25,7 @@ BUSINESS_TABLES = {
     "read_cursors",
     "team_documents",
     "team_document_files",
+    "ai_credentials",
 }
 
 AVATAR_COLUMNS = {"avatar_file", "avatar_updated_at"}
@@ -69,7 +70,7 @@ def test_upgrade_head_downgrade_and_upgrade_again(tmp_path: Path) -> None:
     assert {"idx_team_members_user", "idx_team_one_owner"} <= _indexes(db_path, "team_members")
     with sqlite3.connect(db_path) as connection:
         version = connection.execute("SELECT version_num FROM alembic_version").fetchone()
-    assert version == ("f3a7c2e91b54",)
+    assert version == ("b7c9e2a1d4f6",)
 
     drift = _run_alembic(db_path, "check")
     assert drift.returncode == 0, drift.stdout + drift.stderr

@@ -13,7 +13,7 @@ from app.db import SessionLocal
 from app.models import Notification, TeamMember, User, now_utc
 from app.scheduler.backup import backup_sqlite
 from app.scheduler.reminders import scan_reminders
-from app.security import decode_access_token
+from app.security import SESSION_COOKIE, decode_access_token
 from app.services.work import timestamp
 
 router = APIRouter()
@@ -80,6 +80,7 @@ async def lifespan(app):
 
 @router.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket, token: str = "") -> None:
+    token = token or websocket.cookies.get(SESSION_COOKIE, "")
     try:
         payload = decode_access_token(token)
         uid = int(payload["sub"])

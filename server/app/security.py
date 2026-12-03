@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -11,6 +12,9 @@ import jwt
 from app.config import get_settings
 
 JWT_ALGORITHM = "HS256"
+SESSION_COOKIE = "teamsync_session"
+CSRF_COOKIE = "teamsync_csrf"
+CSRF_HEADER = "X-CSRF-Token"
 BCRYPT_ROUNDS = 12
 MAX_PASSWORD_BYTES = 72
 
@@ -59,3 +63,7 @@ def decode_access_token(token: str) -> dict[str, Any]:
         algorithms=[JWT_ALGORITHM],
         options={"require": ["sub", "iat", "exp"]},
     )
+
+
+def create_csrf_token() -> str:
+    return secrets.token_urlsafe(32)

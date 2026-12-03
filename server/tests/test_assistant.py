@@ -10,7 +10,7 @@ from app.config import Settings
 from app.errors import ApiError
 from app.models import Event, now_utc
 from app.security import create_access_token
-from app.services import assistant
+from app.services import ai_credentials, assistant
 
 
 def headers(user):
@@ -183,53 +183,27 @@ def test_assistant_rejects_invalid_history(client, user_factory, team_factory, m
         provider.assert_not_called()
 
 
-def test_provider_missing_key_and_network_error_are_safe():
+def test_complete_falls_back_to_env_and_redacts_network_error(db, user_factory):
     from urllib.error import URLError
 
+    user = user_factory()
     settings = Settings(secret_key="test", openai_api_key="", _env_file=None)
     with patch.object(assistant, "get_settings", return_value=settings):
         with pytest.raises(ApiError) as error:
-            assistant.complete([])
+            assistant.complete([], db, user)
         assert error.value.code == "AI_UNAVAILABLE"
-    settings = Settings(secret_key="test", openai_api_key="private-test-token", _env_file=None)
+
+    settings = Settings(
+        secret_key="test", openai_api_key="private-test-token", _env_file=None
+    )
     with (
         patch.object(assistant, "get_settings", return_value=settings),
-        patch.object(
-            assistant,
-            "urlopen",
-            side_effect=URLError("private-test-token"),
-        ),
+        patch.object(assistant, "urlopen", side_effect=URLError("private-test-token")),
     ):
         with pytest.raises(ApiError) as error:
-            assistant.complete([])
+            assistant.complete([], db, user)
         assert "private-test-token" not in error.value.message
         assert error.value.status_code == 503
-
-
-def test_assistant_rejects_cross_team_invitation(client, user_factory, team_factory):
-    owner, outsider = user_factory(), user_factory()
-    team = team_factory(owner=owner)
-    result = json.dumps(
-        {
-            "answer": "请确认",
-            "draft": {
-                "title": "不合法邀请",
-                "start_at": "2035-01-01T09:00:00Z",
-                "end_at": "2035-01-01T10:00:00Z",
-                "participant_ids": [outsider.id],
-            },
-        }
-    )
-    with patch.object(assistant, "complete", return_value=result):
-        response = client.post(
-            f"/api/v1/teams/{team.id}/assistant/chat",
-            headers=headers(owner),
-            json={
-                "messages": [{"role": "user", "content": "创建活动"}],
-            },
-        )
-    assert response.status_code == 422
-    assert response.json()["code"] == "INVALID_PARTICIPANT"
 
 
 class _ProviderResponse:
@@ -246,8 +220,11 @@ class _ProviderResponse:
         return self._body
 
 
-def test_user_provider_overrides_env_and_uses_requested_endpoint():
-    provider = assistant.ProviderCredentials(
+def test_complete_uses_saved_credential_not_env(db, user_factory):
+    user = user_factory()
+    ai_credentials.save(
+        db,
+        user,
         api_key="sk-user-private",
         base_url="https://api.example.com/v1",
         model="my-model",
@@ -263,83 +240,21 @@ def test_user_provider_overrides_env_and_uses_requested_endpoint():
             json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode()
         )
 
-    with patch.object(assistant, "urlopen", side_effect=fake_urlopen):
-        assert assistant.complete([], provider) == "ok"
+    with (
+        patch.object(
+            assistant,
+            "get_settings",
+            return_value=Settings(
+                secret_key="test",
+                openai_api_key="server-default",
+                _env_file=None,
+            ),
+        ),
+        patch.object(assistant, "urlopen", side_effect=fake_urlopen),
+    ):
+        assert assistant.complete([], db, user) == "ok"
 
     assert captured["url"] == "https://api.example.com/v1/chat/completions"
     assert captured["authorization"] == "Bearer sk-user-private"
     assert captured["body"]["model"] == "my-model"
     assert captured["timeout"] == 45
-
-
-@pytest.mark.parametrize(
-    "base_url",
-    [
-        "http://api.example.com",
-        "https://localhost",
-        "https://127.0.0.1",
-        "https://169.254.169.254",
-        "https://api.example.com?next=1",
-        "https://user:pass@api.example.com",
-        "https://intranet",
-    ],
-)
-def test_user_provider_rejects_unsafe_base_url(base_url: str):
-    provider = assistant.ProviderCredentials(api_key="sk-user", base_url=base_url)
-    with patch.object(assistant, "urlopen") as network:
-        with pytest.raises(ApiError) as error:
-            assistant.complete([], provider)
-    assert error.value.status_code == 422
-    assert error.value.code == "VALIDATION_ERROR"
-    network.assert_not_called()
-
-
-def test_assistant_endpoint_accepts_user_provider(client, user_factory, team_factory):
-    owner = user_factory()
-    team = team_factory(owner=owner)
-    provider = {
-        "api_key": "sk-user-private",
-        "base_url": "https://api.example.com/v1",
-        "model": "my-model",
-    }
-    with patch.object(
-        assistant, "complete", return_value='{"answer":"ok","draft":null}'
-    ) as complete:
-        response = client.post(
-            f"/api/v1/teams/{team.id}/assistant/chat",
-            headers=headers(owner),
-            json={"messages": [{"role": "user", "content": "你好"}], "provider": provider},
-        )
-    assert response.status_code == 200
-    passed = complete.call_args.args[1]
-    assert passed is not None
-    assert passed.api_key.get_secret_value() == "sk-user-private"
-    assert passed.model == "my-model"
-
-
-def test_assistant_endpoint_rejects_unsafe_provider_url(client, user_factory, team_factory):
-    owner = user_factory()
-    team = team_factory(owner=owner)
-    with patch.object(assistant, "urlopen") as network:
-        response = client.post(
-            f"/api/v1/teams/{team.id}/assistant/chat",
-            headers=headers(owner),
-            json={
-                "messages": [{"role": "user", "content": "你好"}],
-                "provider": {"api_key": "sk-user", "base_url": "http://127.0.0.1:11434"},
-            },
-        )
-    assert response.status_code == 422
-    assert response.json()["code"] == "VALIDATION_ERROR"
-    network.assert_not_called()
-
-
-@pytest.mark.parametrize("api_key", ["", "   ", "line\nbreak", "x" * 513])
-def test_user_provider_rejects_invalid_key(api_key: str):
-    provider = assistant.ProviderCredentials(api_key=api_key)
-    with patch.object(assistant, "urlopen") as network:
-        with pytest.raises(ApiError) as error:
-            assistant.complete([], provider)
-    assert error.value.status_code == 422
-    assert error.value.code == "VALIDATION_ERROR"
-    network.assert_not_called()

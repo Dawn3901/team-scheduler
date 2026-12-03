@@ -355,3 +355,54 @@ def test_auth_flows_do_not_log_passwords(client: TestClient, caplog) -> None:
         assert _login(client, password=secret).status_code == 200
 
     assert secret not in caplog.text
+
+
+def test_register_sets_httponly_session_and_csrf_cookies(client: TestClient) -> None:
+    response = _register(client)
+
+    assert response.status_code == 201
+    cookies = response.headers.get_list("set-cookie")
+    assert any("teamsync_session=" in value and "HttpOnly" in value for value in cookies)
+    assert any("teamsync_csrf=" in value and "HttpOnly" not in value for value in cookies)
+    assert client.cookies.get("teamsync_session")
+    assert client.cookies.get("teamsync_csrf")
+
+    me = client.get("/api/v1/auth/me")
+    assert me.status_code == 200
+    assert me.json()["username"] == "lin"
+
+
+def test_cookie_write_requires_csrf_header(client: TestClient) -> None:
+    assert _register(client).status_code == 201
+
+    missing = client.post("/api/v1/notifications/read-all")
+    assert missing.status_code == 403
+    assert missing.json()["code"] == "FORBIDDEN"
+
+    csrf = client.cookies.get("teamsync_csrf")
+    assert csrf
+    ok = client.post("/api/v1/notifications/read-all", headers={"X-CSRF-Token": csrf})
+    assert ok.status_code == 204
+
+
+def test_bearer_write_does_not_need_csrf(client: TestClient) -> None:
+    register = _register(client)
+    token = register.json()["access_token"]
+    # 清掉 Cookie，确保走 Bearer 分支。
+    client.cookies.clear()
+
+    response = client.post(
+        "/api/v1/notifications/read-all", headers=_auth_headers(token)
+    )
+    assert response.status_code == 204
+
+
+def test_logout_clears_cookies_and_session(client: TestClient) -> None:
+    assert _register(client).status_code == 201
+    csrf = client.cookies.get("teamsync_csrf")
+    assert csrf
+
+    response = client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": csrf})
+    assert response.status_code == 204
+    assert client.cookies.get("teamsync_session") is None
+    assert client.get("/api/v1/auth/me").status_code == 401

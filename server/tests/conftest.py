@@ -1,4 +1,5 @@
 import atexit
+import base64
 import os
 import shutil
 import tempfile
@@ -18,10 +19,12 @@ os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DIR / 'test.db'}"
 atexit.register(shutil.rmtree, _TEST_DIR, ignore_errors=True)
 
 import app.models  # noqa: F401,E402  确保模型注册到 Base.metadata
+from app.config import get_settings  # noqa: E402
 from app.db import Base, SessionLocal, engine  # noqa: E402
 from app.errors import register_exception_handlers  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Team, TeamMember, User  # noqa: E402
+from app.services.ai_rate_limit import ai_rate_limiter  # noqa: E402
 from app.services.login_rate_limit import login_rate_limiter  # noqa: E402
 from tests.factories import create_team, create_team_member, create_user  # noqa: E402
 
@@ -41,6 +44,21 @@ def _clean_database(_test_database: None) -> Generator[None, None, None]:
     with engine.begin() as connection:
         for table in reversed(Base.metadata.sorted_tables):
             connection.execute(table.delete())
+
+
+@pytest.fixture(autouse=True)
+def _ai_test_key(monkeypatch) -> None:
+    """测试固定 32 字节主密钥；生产从 AI_CREDENTIAL_KEY 读取。"""
+    from pydantic import SecretStr
+
+    monkeypatch.setattr(
+        get_settings(),
+        "ai_credential_key",
+        SecretStr(base64.b64encode(b"t" * 32).decode()),
+    )
+    monkeypatch.setattr(get_settings(), "ai_credential_key_previous", None)
+    monkeypatch.setattr(get_settings(), "ai_credential_key_version", 1)
+    ai_rate_limiter.reset_all()
 
 
 @pytest.fixture(autouse=True)

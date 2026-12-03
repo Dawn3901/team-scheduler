@@ -15,6 +15,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -24,7 +25,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
 
-__all__ = ["Base", "PersonalEvent", "Team", "TeamMember", "User", "now_utc"]
+__all__ = ["AiCredential", "Base", "PersonalEvent", "Team", "TeamMember", "User", "now_utc"]
 
 
 def now_utc() -> datetime:
@@ -424,3 +425,25 @@ class TeamDocumentFile(Base):
     sha256: Mapped[str] = mapped_column(String, nullable=False)
     stored_name: Mapped[str] = mapped_column(String, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+class AiCredential(Base):
+    """用户自带的 AI 服务凭证；密文与主密钥分离，明文永不落库/返回。"""
+
+    __tablename__ = "ai_credentials"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    base_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    model: Mapped[str] = mapped_column(String(100), nullable=False)
+    key_ciphertext: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    key_nonce: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    key_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    key_last4: Mapped[str] = mapped_column(String(4), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=now_utc
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=now_utc, onupdate=now_utc
+    )
