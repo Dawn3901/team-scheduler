@@ -3,7 +3,7 @@
 from typing import Annotated
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
@@ -81,6 +81,7 @@ def upload_document_file(
 
 def download_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+    request: Request,
     db: Db,
     token: Annotated[str, Query(max_length=4096)] = "",
 ) -> User:
@@ -88,7 +89,7 @@ def download_user(
 
     Bearer 头仍然优先；两者都没有则 401。令牌只用于本次鉴权，不进入日志（日志记 user_id）。
     """
-    return get_current_user(credentials, db, token)
+    return get_current_user(credentials, request, db, token)
 
 
 DownloadUser = Annotated[User, Depends(download_user)]

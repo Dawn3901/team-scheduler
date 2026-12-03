@@ -37,10 +37,14 @@ from app.routers import (
 
 API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 WEB_CSP = (
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-    # RESOURCE-2：图片预览走 <img>/<object> 请求，CSP 需要放行 object-src 与 blob:。
-    "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss:; "
-    "object-src 'self'; "
+    "default-src 'self'; "
+    "script-src 'self'; script-src-attr 'none'; "
+    # React 的 style 属性仍需要 inline；限制在 attr 层，避免放开 <style>。
+    "style-src 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; "
+    # RESOURCE-2：PDF 预览走 <object>；其它 iframe 一律禁止。
+    "img-src 'self' data: blob:; font-src 'self' data:; "
+    "connect-src 'self'; object-src 'self'; frame-src 'none'; "
+    "worker-src 'self'; manifest-src 'self'; "
     "base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 )
 SECURITY_HEADERS = {

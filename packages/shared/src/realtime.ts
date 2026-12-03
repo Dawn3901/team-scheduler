@@ -1,4 +1,4 @@
-import { API_BASE, getToken, setToken, UNAUTHORIZED_EVENT } from "./api/client";
+import { API_BASE, getToken, hasSession, setToken, UNAUTHORIZED_EVENT } from "./api/client";
 
 /** 1–30 秒退避；WS 只使查询失效，HTTP 仍是唯一数据源。 */
 export function connectRealtime(onRefresh: () => void, onState: (online: boolean) => void) {
@@ -11,10 +11,11 @@ export function connectRealtime(onRefresh: () => void, onState: (online: boolean
   const connect = () => {
     clearTimeout(retry);
     const token = getToken();
-    if (stopped || !token || !navigator.onLine || socket) return;
+    if (stopped || !hasSession() || !navigator.onLine || socket) return;
     const url = new URL(`${API_BASE}/ws`, window.location.href);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-    url.searchParams.set("token", token);
+    // Cookie 会话由浏览器自动携带；旧 Bearer 客户端才需要 query token。
+    if (token) url.searchParams.set("token", token);
     const ws = new WebSocket(url);
     socket = ws;
     ws.onopen = () => {

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getToken, request, setToken, UNAUTHORIZED_EVENT } from "./client";
+import { getToken, hasSession, request, setToken, UNAUTHORIZED_EVENT } from "./client";
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -55,6 +55,19 @@ describe("request headers", () => {
     const headers = new Headers(init?.headers);
     expect(headers.has("Content-Type")).toBe(false);
     expect(headers.has("Authorization")).toBe(false);
+  });
+
+  it("sends the CSRF header for cookie-auth write requests", async () => {
+    document.cookie = "teamsync_csrf=csrf-token-1; path=/";
+    fetchMock.mockResolvedValue(jsonResponse({ ok: true }));
+
+    await request("/teams/1/tasks", { method: "POST", body: JSON.stringify({ title: "x" }) });
+
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(new Headers(init?.headers).get("X-CSRF-Token")).toBe("csrf-token-1");
+    expect(init?.credentials).toBe("same-origin");
+    expect(hasSession()).toBe(true);
+    document.cookie = "teamsync_csrf=; Max-Age=0; path=/";
   });
 
   it("sets JSON content-type for string bodies and sends the bearer token", async () => {

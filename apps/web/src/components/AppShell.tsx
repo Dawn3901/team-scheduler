@@ -43,8 +43,8 @@ export function AppShell() {
 
   const closeSidebar = () => setSidebarOpen(false);
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     queryClient.clear();
     navigate("/login", { replace: true });
   };

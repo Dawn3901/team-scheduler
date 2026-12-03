@@ -44,6 +44,17 @@ class Settings(BaseSettings):
     openai_base_url: str = "https://api.deepseek.com"
     openai_model: str = "deepseek-chat"
 
+    # AI 凭证库：AES-GCM 主密钥只从环境变量读取，不写数据库。
+    # base64 编码的 32 字节；previous 用于轮换期间解密旧记录。
+    ai_credential_key: SecretStr | None = None
+    ai_credential_key_previous: SecretStr | None = None
+    ai_credential_key_version: int = 1
+    # AI 调用限流：每用户每分钟次数 + 每日额度（单进程内存计数）。
+    ai_rate_per_minute: int = 10
+    ai_daily_quota: int = 200
+    # Cookie 认证：生产启用 HTTPS 时设为 1。
+    cookie_secure: bool = False
+
     app_name: str = "TeamSync"
     api_v1_prefix: str = "/api/v1"
     secret_key: str

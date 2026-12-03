@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { fetchMe, getTeam, getToken, listTeams } from "@teamsync/shared";
+import { fetchMe, getTeam, hasSession, listTeams } from "@teamsync/shared";
 
 export const meQueryKey = ["me"] as const;
 export const teamsQueryKey = ["teams"] as const;
@@ -9,7 +9,7 @@ export function useMe() {
   return useQuery({
     queryKey: meQueryKey,
     queryFn: fetchMe,
-    enabled: Boolean(getToken()),
+    enabled: Boolean(hasSession()),
     retry: false,
     staleTime: 5 * 60_000,
   });
@@ -19,7 +19,7 @@ export function useTeams() {
   return useQuery({
     queryKey: teamsQueryKey,
     queryFn: listTeams,
-    enabled: Boolean(getToken()),
+    enabled: Boolean(hasSession()),
   });
 }
 
@@ -27,7 +27,7 @@ export function useTeam(teamId: number) {
   return useQuery({
     queryKey: teamQueryKey(teamId),
     queryFn: () => getTeam(teamId),
-    enabled: Boolean(getToken()) && Number.isInteger(teamId) && teamId > 0,
+    enabled: Boolean(hasSession()) && Number.isInteger(teamId) && teamId > 0,
     retry: false,
   });
 }

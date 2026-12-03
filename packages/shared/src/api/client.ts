@@ -9,6 +9,9 @@ export function apiUrl(path: string): string {
 }
 const DEFAULT_TIMEOUT_MS = 15_000;
 const TOKEN_KEY = "teamsync.token";
+const CSRF_COOKIE = "teamsync_csrf";
+const CSRF_HEADER = "X-CSRF-Token";
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /** 401 时派发；路由层（W1-07）监听后清空登录态并跳登录页。 */
 export const UNAUTHORIZED_EVENT = "teamsync:unauthorized";
@@ -37,6 +40,24 @@ export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
 
+function getCookie(name: string): string | null {
+  if (typeof document === "undefined") return null;
+  const prefix = `${name}=`;
+  const found = document.cookie.split(";").map(part => part.trim()).find(part => part.startsWith(prefix));
+  return found ? decodeURIComponent(found.slice(prefix.length)) : null;
+}
+
+/** Cookie 会话是否可能存在；最终有效性由 /auth/me 的 401 兜底。 */
+export function hasSession(): boolean {
+  return Boolean(getToken() || getCookie(CSRF_COOKIE));
+}
+
+function clearSessionHint(): void {
+  if (typeof document !== "undefined") {
+    document.cookie = `${CSRF_COOKIE}=; Max-Age=0; path=/`;
+  }
+}
+
 export function setToken(token: string | null): void {
   if (typeof localStorage === "undefined") {
     return;
@@ -62,6 +83,11 @@ function buildHeaders(init: RequestInit): Headers {
   const token = getToken();
   if (token && !headers.has("Authorization")) {
     headers.set("Authorization", `Bearer ${token}`);
+  }
+  const method = (init.method ?? "GET").toUpperCase();
+  const csrf = getCookie(CSRF_COOKIE);
+  if (!SAFE_METHODS.has(method) && csrf && !headers.has(CSRF_HEADER)) {
+    headers.set(CSRF_HEADER, csrf);
   }
   return headers;
 }
@@ -120,10 +146,10 @@ export async function request<T>(
   options: RequestOptions = {},
 ): Promise<T> {
   const { base = DEFAULT_BASE, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
-  const hadToken = getToken() !== null;
+  const hadSession = hasSession();
   const response = await fetchWithTimeout(
     `${base}${path}`,
-    { ...init, headers: buildHeaders(init) },
+    { ...init, headers: buildHeaders(init), credentials: "same-origin" },
     timeoutMs,
   );
 
@@ -131,7 +157,8 @@ export async function request<T>(
     const body = (await response.json().catch(() => ({}))) as Partial<ApiErrorBody>;
     if (response.status === 401) {
       setToken(null);
-      if (hadToken) {
+      clearSessionHint();
+      if (hadSession) {
         notifyUnauthorized();
       }
     }

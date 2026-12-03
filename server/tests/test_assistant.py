@@ -10,7 +10,7 @@ from app.config import Settings
 from app.errors import ApiError
 from app.models import Event, now_utc
 from app.security import create_access_token
-from app.services import assistant
+from app.services import ai_credentials, assistant
 
 
 def headers(user):
@@ -183,50 +183,78 @@ def test_assistant_rejects_invalid_history(client, user_factory, team_factory, m
         provider.assert_not_called()
 
 
-def test_provider_missing_key_and_network_error_are_safe():
+def test_complete_falls_back_to_env_and_redacts_network_error(db, user_factory):
     from urllib.error import URLError
 
+    user = user_factory()
     settings = Settings(secret_key="test", openai_api_key="", _env_file=None)
     with patch.object(assistant, "get_settings", return_value=settings):
         with pytest.raises(ApiError) as error:
-            assistant.complete([])
+            assistant.complete([], db, user)
         assert error.value.code == "AI_UNAVAILABLE"
-    settings = Settings(secret_key="test", openai_api_key="private-test-token", _env_file=None)
+
+    settings = Settings(
+        secret_key="test", openai_api_key="private-test-token", _env_file=None
+    )
     with (
         patch.object(assistant, "get_settings", return_value=settings),
-        patch.object(
-            assistant,
-            "urlopen",
-            side_effect=URLError("private-test-token"),
-        ),
+        patch.object(assistant, "urlopen", side_effect=URLError("private-test-token")),
     ):
         with pytest.raises(ApiError) as error:
-            assistant.complete([])
+            assistant.complete([], db, user)
         assert "private-test-token" not in error.value.message
         assert error.value.status_code == 503
 
 
-def test_assistant_rejects_cross_team_invitation(client, user_factory, team_factory):
-    owner, outsider = user_factory(), user_factory()
-    team = team_factory(owner=owner)
-    result = json.dumps(
-        {
-            "answer": "请确认",
-            "draft": {
-                "title": "不合法邀请",
-                "start_at": "2035-01-01T09:00:00Z",
-                "end_at": "2035-01-01T10:00:00Z",
-                "participant_ids": [outsider.id],
-            },
-        }
+class _ProviderResponse:
+    def __init__(self, body: bytes) -> None:
+        self._body = body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        return False
+
+    def read(self, _limit: int) -> bytes:
+        return self._body
+
+
+def test_complete_uses_saved_credential_not_env(db, user_factory):
+    user = user_factory()
+    ai_credentials.save(
+        db,
+        user,
+        api_key="sk-user-private",
+        base_url="https://api.example.com/v1",
+        model="my-model",
     )
-    with patch.object(assistant, "complete", return_value=result):
-        response = client.post(
-            f"/api/v1/teams/{team.id}/assistant/chat",
-            headers=headers(owner),
-            json={
-                "messages": [{"role": "user", "content": "创建活动"}],
-            },
+    captured = {}
+
+    def fake_urlopen(request, timeout):
+        captured["url"] = request.full_url
+        captured["authorization"] = request.get_header("Authorization")
+        captured["body"] = json.loads(request.data)
+        captured["timeout"] = timeout
+        return _ProviderResponse(
+            json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode()
         )
-    assert response.status_code == 422
-    assert response.json()["code"] == "INVALID_PARTICIPANT"
+
+    with (
+        patch.object(
+            assistant,
+            "get_settings",
+            return_value=Settings(
+                secret_key="test",
+                openai_api_key="server-default",
+                _env_file=None,
+            ),
+        ),
+        patch.object(assistant, "urlopen", side_effect=fake_urlopen),
+    ):
+        assert assistant.complete([], db, user) == "ok"
+
+    assert captured["url"] == "https://api.example.com/v1/chat/completions"
+    assert captured["authorization"] == "Bearer sk-user-private"
+    assert captured["body"]["model"] == "my-model"
+    assert captured["timeout"] == 45

@@ -96,3 +96,44 @@ jobs:
 
       - name: 构建
         run: pnpm --filter @teamsync/web build
+
+  dependency-audit:
+    name: 依赖审计（pip-audit + pnpm audit）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 升级 pip（审计对象是应用依赖，不是 CI 工具链）
+        run: python -m pip install --upgrade pip
+
+      - name: 安装后端依赖
+        working-directory: server
+        run: pip install -e ".[dev]"
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.11.2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - name: 安装前端依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 审计
+        run: python scripts/audit_gate.py
+
+      - name: 上传审计报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-audit
+          path: |
+            security/audit-exemptions.json
+          if-no-files-found: ignore

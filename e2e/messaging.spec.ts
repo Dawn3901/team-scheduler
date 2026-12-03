@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { apiRequest } from "./session";
+
 /**
  * CR-016：团队沟通一期。
  * 覆盖：通告发布 → 成员确认 → 作者看回执；活动邀请备注（组织者/本人可见，第三人不可见）；
@@ -34,18 +36,8 @@ async function inviteCode(page: Page): Promise<string> {
 }
 
 async function api<T>(page: Page, path: string, init?: { method?: string; body?: unknown }): Promise<T> {
-  return page.evaluate(
-    async ({ path, init }) => {
-      const token = localStorage.getItem("teamsync.token");
-      const response = await fetch(`/api/v1${path}`, {
-        method: init?.method ?? "GET",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        ...(init?.body === undefined ? {} : { body: JSON.stringify(init.body) }),
-      });
-      return response.status === 204 ? (undefined as unknown as T) : await response.json();
-    },
-    { path, init },
-  );
+  const result = await apiRequest<T>(page, path, init);
+  return result.body;
 }
 
 async function meId(page: Page): Promise<number> {
@@ -227,15 +219,10 @@ test("普通成员不能发布通告（前端无入口、后端 403）", async (
   await expect(member.getByRole("heading", { name: "团队通告" })).toBeVisible();
   await expect(member.getByRole("button", { name: "发布通告" })).toHaveCount(0);
 
-  const forbidden = await member.evaluate(async (team) => {
-    const token = localStorage.getItem("teamsync.token");
-    const response = await fetch(`/api/v1/teams/${team}/announcements`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ title: "越权", body: "x" }),
-    });
-    return response.status;
-  }, teamId);
+  const forbidden = (await apiRequest(member, `/teams/${teamId}/announcements`, {
+    method: "POST",
+    body: { title: "越权", body: "x" },
+  })).status;
   expect(forbidden).toBe(403);
   await owner.close();
   await member.close();

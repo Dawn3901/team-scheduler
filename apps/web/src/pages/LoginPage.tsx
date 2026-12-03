@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { getToken, login } from "@teamsync/shared";
+import { hasSession, login } from "@teamsync/shared";
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 
@@ -27,7 +27,7 @@ export default function LoginPage() {
     },
   });
 
-  if (getToken()) {
+  if (hasSession()) {
     return <Navigate to="/app" replace />;
   }
 

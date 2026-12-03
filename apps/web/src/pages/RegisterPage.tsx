@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { getToken, register } from "@teamsync/shared";
+import { hasSession, register } from "@teamsync/shared";
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 
@@ -32,7 +32,7 @@ export default function RegisterPage() {
     },
   });
 
-  if (getToken()) {
+  if (hasSession()) {
     return <Navigate to="/app" replace />;
   }
 

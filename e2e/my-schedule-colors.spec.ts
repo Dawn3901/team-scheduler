@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { apiRequest } from "./session";
+
 async function registerWithTeam(page: Page): Promise<{ teamId: string }> {
   const suffix = `${Date.now()}${Math.random().toString(36).slice(2, 6)}`;
   await page.goto("/register");
@@ -18,32 +20,18 @@ async function registerWithTeam(page: Page): Promise<{ teamId: string }> {
 test("我的日程任务清单按紧急度着色：逾期红、其余绿", async ({ page }) => {
   const { teamId } = await registerWithTeam(page);
 
-  const created = await page.evaluate(async (team) => {
-    const token = localStorage.getItem("teamsync.token");
-    const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
-    const now = Date.now();
-    const tasks = [
-      { title: "逾期任务", due_at: new Date(now - 48 * 3600 * 1000).toISOString() },
-      { title: "两天后任务", due_at: new Date(now + 48 * 3600 * 1000).toISOString() },
-      { title: "两周后任务", due_at: new Date(now + 14 * 24 * 3600 * 1000).toISOString() },
-    ];
-    const me = await (await fetch("/api/v1/auth/me", { headers })).json();
-    for (const task of tasks) {
-      const response = await fetch(`/api/v1/teams/${team}/tasks`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          title: task.title,
-          assignee_id: me.id,
-          due_at: task.due_at,
-          priority: "normal",
-        }),
-      });
-      if (response.status !== 201) return `创建失败 ${task.title}: ${response.status}`;
-    }
-    return "ok";
-  }, teamId);
-  expect(created).toBe("ok");
+  const me = await apiRequest<{ id: number }>(page, "/auth/me");
+  for (const task of [
+    { title: "逾期任务", due_at: new Date(Date.now() - 48 * 3600 * 1000).toISOString() },
+    { title: "两天后任务", due_at: new Date(Date.now() + 48 * 3600 * 1000).toISOString() },
+    { title: "两周后任务", due_at: new Date(Date.now() + 14 * 24 * 3600 * 1000).toISOString() },
+  ]) {
+    const response = await apiRequest(page, `/teams/${teamId}/tasks`, {
+      method: "POST",
+      body: { ...task, assignee_id: me.body.id, priority: "normal" },
+    });
+    expect(response.status).toBe(201);
+  }
 
   await page.goto("/app/me/calendar");
   await expect(page.getByRole("heading", { name: "我的日程" })).toBeVisible();

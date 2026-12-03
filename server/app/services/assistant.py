@@ -16,7 +16,7 @@ from app.deps import TeamContext
 from app.errors import ApiError
 from app.models import Event, Task, User, now_utc
 from app.schemas_work import EventCreate
-from app.services import work
+from app.services import ai_credentials, work
 
 
 class Message(BaseModel):
@@ -48,13 +48,31 @@ class ChatResponse(BaseModel):
     draft: Draft | None = None
 
 
-def complete(messages: list[dict]) -> str:
+def _resolve_provider(db: Session, user: User) -> tuple[str, str, str]:
+    stored = ai_credentials.chat_credential(db, user)
+    if stored is not None:
+        return stored.api_key, stored.base_url, stored.model
     settings = get_settings()
-    if not settings.openai_api_key or not settings.openai_api_key.get_secret_value():
-        raise ApiError(503, "AI_UNAVAILABLE", "AI 未配置，请在服务端 .env 设置 OPENAI_API_KEY")
+    key = (
+        settings.openai_api_key.get_secret_value().strip()
+        if settings.openai_api_key
+        else ""
+    )
+    if not key:
+        raise ApiError(
+            503,
+            "AI_UNAVAILABLE",
+            "AI 未配置：请先在 AI 助手设置中保存自己的 API Key，"
+            "或由管理员在服务端 .env 设置 OPENAI_API_KEY",
+        )
+    return key, settings.openai_base_url.rstrip("/"), settings.openai_model
+
+
+def complete(messages: list[dict], db: Session, user: User) -> str:
+    api_key, base_url, model = _resolve_provider(db, user)
     body = json.dumps(
         {
-            "model": settings.openai_model,
+            "model": model,
             "messages": messages,
             "response_format": {"type": "json_object"},
             "max_tokens": 2000,
@@ -62,10 +80,10 @@ def complete(messages: list[dict]) -> str:
         }
     ).encode()
     request = Request(
-        settings.openai_base_url.rstrip("/") + "/chat/completions",
+        base_url.rstrip("/") + "/chat/completions",
         data=body,
         headers={
-            "Authorization": "Bearer " + settings.openai_api_key.get_secret_value(),
+            "Authorization": "Bearer " + api_key,
             "Content-Type": "application/json",
         },
         method="POST",
@@ -79,7 +97,7 @@ def complete(messages: list[dict]) -> str:
     except (URLError, TimeoutError, OSError, ValueError, KeyError, IndexError, TypeError):
         # 不回传供应商响应/异常，避免泄漏密钥、请求正文和内部地址。
         raise ApiError(
-            503, "AI_UNAVAILABLE", "AI 服务暂不可用，请检查服务端密钥、余额或网络后重试"
+            503, "AI_UNAVAILABLE", "AI 服务暂不可用，请检查 API Key、余额或网络后重试"
         ) from None
 
 
@@ -171,7 +189,7 @@ def chat(db: Session, ctx: TeamContext, user: User, payload: ChatRequest) -> Cha
     ]
     messages.extend(message.model_dump() for message in payload.messages)
     try:
-        result = ChatResponse.model_validate_json(complete(messages))
+        result = ChatResponse.model_validate_json(complete(messages, db, user))
         if result.draft:
             data = EventCreate.model_validate(result.draft.model_dump()).model_dump()
             work.validate_event(data, ctx.team.timezone)

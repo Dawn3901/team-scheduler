@@ -2,15 +2,21 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.db import get_db
 from app.deps import CurrentUser
 from app.errors import ApiError
 from app.models import User
 from app.schemas import AuthResponse, LoginRequest, RegisterRequest, UpdateMeRequest, UserOut
-from app.security import create_access_token
+from app.security import (
+    CSRF_COOKIE,
+    SESSION_COOKIE,
+    create_access_token,
+    create_csrf_token,
+)
 from app.services.auth import authenticate_user, register_user, update_user_profile
 from app.services.avatars import avatar_url
 from app.services.login_rate_limit import client_ip, login_rate_limiter
@@ -29,19 +35,51 @@ def _auth_response(user_id: int, username: str, user_out: UserOut) -> AuthRespon
     )
 
 
+def _set_auth_cookies(response: Response, token: str) -> None:
+    settings = get_settings()
+    max_age = settings.access_token_expire_days * 86_400
+    response.set_cookie(
+        SESSION_COOKIE,
+        token,
+        max_age=max_age,
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="lax",
+        path="/",
+    )
+    response.set_cookie(
+        CSRF_COOKIE,
+        create_csrf_token(),
+        max_age=max_age,
+        httponly=False,
+        secure=settings.cookie_secure,
+        samesite="lax",
+        path="/",
+    )
+
+
+def _clear_auth_cookies(response: Response) -> None:
+    response.delete_cookie(SESSION_COOKIE, path="/")
+    response.delete_cookie(CSRF_COOKIE, path="/")
+
+
 @router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
 def register(
     payload: RegisterRequest,
+    response: Response,
     db: Annotated[Session, Depends(get_db)],
 ) -> AuthResponse:
     user = register_user(db, payload)
-    return _auth_response(user.id, user.username, _user_out(user))
+    result = _auth_response(user.id, user.username, _user_out(user))
+    _set_auth_cookies(response, result.access_token)
+    return result
 
 
 @router.post("/login", response_model=AuthResponse)
 def login(
     payload: LoginRequest,
     request: Request,
+    response: Response,
     db: Annotated[Session, Depends(get_db)],
 ) -> AuthResponse:
     ip = client_ip(request)
@@ -54,7 +92,9 @@ def login(
             login_rate_limiter.record_failure(ip, payload.username)
         raise
     login_rate_limiter.reset(ip, payload.username)
-    return _auth_response(user.id, user.username, _user_out(user))
+    result = _auth_response(user.id, user.username, _user_out(user))
+    _set_auth_cookies(response, result.access_token)
+    return result
 
 
 @router.get("/me", response_model=UserOut)
@@ -70,3 +110,10 @@ def update_me(
 ) -> UserOut:
     updated = update_user_profile(db, user, payload)
     return _user_out(updated)
+
+
+@router.post("/logout", status_code=204, response_model=None)
+def logout(response: Response) -> Response:
+    _clear_auth_cookies(response)
+    response.status_code = 204
+    return response

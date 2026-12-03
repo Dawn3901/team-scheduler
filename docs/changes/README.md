@@ -24,6 +24,8 @@
 | [CR-019](CR-019-personal-calendar-timezone.md) | 个人日历按用户时区渲染并保留事件描述 | **用户要求 · 已实施 · 待 A/B 复核**（2026-11-30） | `UserOut` 只增只读 `timezone`；无迁移/端点/错误码变更 |
 | [CR-020](CR-020-resource-drag-upload.md) | 团队资源空间拖拽上传 | **用户要求 · 已实施 · 待 A/B 复核**（2026-12-02） | RESOURCE-3；纯前端交互，无接口/表/错误码变更 |
 | [CR-021](CR-021-auth-login-rate-limit.md) | 登录失败限流（AUTH-7） | **用户要求 · 已实施 · 待 A/B 复核**（2026-12-02） | 429 `RATE_LIMITED` 实际启用；单进程内存计数，无迁移 |
+| [CR-022](CR-022-ai-user-provider.md) | AI 助手支持用户自带 API | **已被 CR-023 取代**（2026-12-03） | 原 localStorage 方案不再使用；交互保留 |
+| [CR-023](CR-023-ai-credentials-vault.md) | AI 凭证库、Chat 去 Key 与 Cookie 会话 | **用户要求 · 已实施 · 待 A/B 复核**（2026-12-03） | AES-GCM 凭证库、HttpOnly Cookie + CSRF、限流；迁移 `b7c9e2a1d4f6` |
 
 > **本期排期顺序**：CR-006 → CR-007 → CR-002（2026-11-09 决定）。整体排期见 [六周计划 §5 P1 排期](../01-六周项目计划.md) 和 [W2 进度与 P1 排期](../dev/08-W2进度与P1排期-2026-11-09.md)；任一门禁风险时 P1 先让路。
 >

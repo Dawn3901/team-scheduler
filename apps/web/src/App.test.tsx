@@ -21,12 +21,14 @@ beforeEach(() => {
   // 路由测试使用 HTTP mock；实时通道由真实浏览器 E2E 单独验证。
   vi.stubGlobal("WebSocket", undefined);
   localStorage.clear();
+  document.cookie = "teamsync_csrf=; Max-Age=0; path=/";
 });
 
 afterEach(async () => {
   await cleanupApp();
   vi.unstubAllGlobals();
   localStorage.clear();
+  document.cookie = "teamsync_csrf=; Max-Age=0; path=/";
 });
 
 describe("route guard", () => {
@@ -52,9 +54,10 @@ describe("route guard", () => {
 });
 
 describe("login", () => {
-  it("logs in, stores the token and lands on team selection", async () => {
+  it("logs in with a cookie session and lands on team selection", async () => {
     const fetchMock = mockFetch((url) => {
       if (url === "/api/v1/auth/login") {
+        document.cookie = "teamsync_csrf=test-csrf; path=/";
         return jsonResponse(authPayload());
       }
       if (url === "/api/v1/teams?limit=100") {
@@ -71,7 +74,8 @@ describe("login", () => {
 
     expect(await screen.findByRole("heading", { name: "我的团队" })).toBeInTheDocument();
     expect(await screen.findByText("软工大作业")).toBeInTheDocument();
-    expect(localStorage.getItem("teamsync.token")).toBe("token-1");
+    expect(localStorage.getItem("teamsync.token")).toBeNull();
+    expect(document.cookie).toContain("teamsync_csrf=test-csrf");
 
     const loginCall = fetchMock.mock.calls.find(([url]) => url === "/api/v1/auth/login");
     expect(JSON.parse(String(loginCall?.[1]?.body))).toEqual({
@@ -96,9 +100,10 @@ describe("login", () => {
 });
 
 describe("register", () => {
-  it("registers, stores the token and shows the empty team state", async () => {
+  it("registers with a cookie session and shows the empty team state", async () => {
     const fetchMock = mockFetch((url) => {
       if (url === "/api/v1/auth/register") {
+        document.cookie = "teamsync_csrf=test-csrf; path=/";
         return jsonResponse(authPayload("token-2"), 201);
       }
       if (url === "/api/v1/teams?limit=100") {
@@ -115,7 +120,8 @@ describe("register", () => {
     await user.click(screen.getByRole("button", { name: "注册并登录" }));
 
     expect(await screen.findByText("还没有加入任何团队")).toBeInTheDocument();
-    expect(localStorage.getItem("teamsync.token")).toBe("token-2");
+    expect(localStorage.getItem("teamsync.token")).toBeNull();
+    expect(document.cookie).toContain("teamsync_csrf=test-csrf");
 
     const registerCall = fetchMock.mock.calls.find(
       ([url]) => url === "/api/v1/auth/register",

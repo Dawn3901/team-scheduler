@@ -28,6 +28,7 @@ FROZEN_OPERATIONS: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/health"),
         ("POST", "/api/v1/auth/register"),
         ("POST", "/api/v1/auth/login"),
+        ("POST", "/api/v1/auth/logout"),
         ("GET", "/api/v1/auth/me"),
         ("PATCH", "/api/v1/auth/me"),
         ("GET", "/api/v1/teams"),
@@ -68,6 +69,9 @@ FROZEN_OPERATIONS: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/v1/me/tasks"),
         ("GET", "/api/v1/me/agenda"),
         ("POST", "/api/v1/teams/{team_id}/assistant/chat"),
+        ("GET", "/api/v1/me/ai-credentials"),
+        ("PUT", "/api/v1/me/ai-credentials"),
+        ("DELETE", "/api/v1/me/ai-credentials"),
         # CR-017 / RESOURCE-1
         ("GET", "/api/v1/teams/{team_id}/documents"),
         ("POST", "/api/v1/teams/{team_id}/documents"),
@@ -156,7 +160,7 @@ PAGINATED_PATHS = [
 
 TIMESTAMP_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{6})?Z$")
 ROW_RE = re.compile(
-    r"^\|\s*\d+\s*\|\s*(GET|POST|PATCH|DELETE)\s*\|\s*`([^`]+)`", re.MULTILINE
+    r"^\|\s*\d+\s*\|\s*(GET|POST|PATCH|PUT|DELETE)\s*\|\s*`([^`]+)`", re.MULTILINE
 )
 ERROR_ROW_RE = re.compile(r"^\|\s*(\d{3})\s*\|\s*`([A-Z_]+)`", re.MULTILINE)
 
@@ -220,12 +224,12 @@ def test_frozen_operation_set_matches_openapi() -> None:
         (method.upper(), path)
         for path, operations in spec["paths"].items()
         for method in operations
-        if method.upper() in {"GET", "POST", "PATCH", "DELETE"}
+        if method.upper() in {"GET", "POST", "PATCH", "PUT", "DELETE"}
     }
     # 契约表 docs/03 是唯一权威：新增端点必须同时登记表与契约测试。
     documented = _documented_operations()
     assert actual == documented
-    assert len(actual) == 66
+    assert len(actual) == 70
 
 
 def test_documented_endpoint_table_matches_frozen_contract() -> None:
