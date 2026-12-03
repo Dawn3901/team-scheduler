@@ -24,8 +24,7 @@ async function authenticate(path: string, payload: object): Promise<AuthResult> 
     method: "POST",
     body: JSON.stringify(payload),
   });
-  // 登录/注册成功即持久化 token，页面不用再关心存储细节。
-  setToken(result.access_token);
+  // 登录/注册由服务端写 HttpOnly Cookie；不再把 JWT 放进 localStorage。
   return result;
 }
 
@@ -41,8 +40,14 @@ export function fetchMe(): Promise<UserSummary> {
   return request<UserSummary>("/auth/me");
 }
 
-export function logout(): void {
+export async function logout(): Promise<void> {
+  // 先清本地旧 token；再让服务端删除 HttpOnly Cookie 与 CSRF Cookie。
   setToken(null);
+  try {
+    await request<void>("/auth/logout", { method: "POST" });
+  } catch {
+    // 离线时本地已退出；Cookie 会在下次成功登出/过期时清理。
+  }
 }
 
 /** AUTH-8：上传自己的头像（multipart，字段名 file）。 */

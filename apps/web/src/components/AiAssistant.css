@@ -94,6 +94,8 @@
 .ai-settings-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-5); }
 .ai-settings-actions .btn { font-size: var(--text-meta); min-height: 31px; padding: 6px 10px; border-radius: var(--radius-sm); }
 .ai-settings-actions .btn-primary { background: var(--ai-brand); border-color: var(--ai-brand); }
+.ai-settings-warning { margin: 0 0 var(--space-3); padding: 8px 10px; border: 1px solid #f3dfc0; border-radius: var(--radius-sm); background: #fffaf0; color: #9b7947; font-size: var(--text-caption); line-height: 1.7; }
+.ai-settings-warning p { margin: 0 0 var(--space-3); }
 .ai-settings-error { margin: 0 0 var(--space-3); padding: 7px 9px; border-radius: var(--radius-sm); background: #fff5f6; color: #b65d6c; font-size: var(--text-caption); line-height: 1.7; }
 .ai-settings-status { margin: var(--space-4) 0 0; color: #a49db4; font-size: var(--text-caption); }
 @media (max-height: 600px) {

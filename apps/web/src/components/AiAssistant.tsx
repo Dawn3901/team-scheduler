@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AI_MESSAGE_MAX, ApiError, chatWithAssistant, createEvent, listMembers, localInput, type AssistantMessage, type AssistantProviderConfig, type EventInput, type TeamSummary } from "@teamsync/shared";
+import { AI_MESSAGE_MAX, ApiError, chatWithAssistant, createEvent, deleteAssistantCredentials, getAssistantCredentials, listMembers, localInput, saveAssistantCredentials, type AssistantCredentialStatus, type AssistantMessage, type EventInput, type TeamSummary } from "@teamsync/shared";
 import { Link } from "react-router-dom";
 import { useMe, useTeams } from "../hooks/useSession";
 import { friendlyMessage } from "../lib/errors";
@@ -29,7 +29,13 @@ function initialPosition() {
 function providerStorageKey(userId: number | undefined) {
   return `${PROVIDER_KEY}.${userId ?? "anonymous"}`;
 }
-function loadProvider(userId: number | undefined): AssistantProviderConfig | null {
+interface LegacyProvider {
+  apiKey: string;
+  baseUrl: string;
+  model: string;
+}
+
+function loadLegacyProvider(userId: number | undefined): LegacyProvider | null {
   if (!userId) return null;
   try {
     const stored = JSON.parse(localStorage.getItem(providerStorageKey(userId)) || "null");
@@ -43,25 +49,35 @@ function loadProvider(userId: number | undefined): AssistantProviderConfig | nul
   } catch { /* 损坏的本地配置按未配置处理。 */ }
   return null;
 }
+
+function clearLegacyProvider(userId: number | undefined) {
+  if (userId) localStorage.removeItem(providerStorageKey(userId));
+}
+
 function ProviderSettings({
-  value,
+  status,
+  legacy,
   onSave,
   onClear,
+  onDiscardLegacy,
 }: {
-  value: AssistantProviderConfig | null;
-  onSave: (value: AssistantProviderConfig) => void;
-  onClear: () => void;
+  status: AssistantCredentialStatus | undefined;
+  legacy: LegacyProvider | null;
+  onSave: (input: { apiKey: string; baseUrl: string; model: string }) => Promise<void>;
+  onClear: () => Promise<void>;
+  onDiscardLegacy: () => void;
 }) {
-  const [apiKey, setApiKey] = useState(value?.apiKey ?? "");
-  const [baseUrl, setBaseUrl] = useState(value?.baseUrl ?? DEFAULT_AI_BASE_URL);
-  const [model, setModel] = useState(value?.model ?? DEFAULT_AI_MODEL);
+  const [apiKey, setApiKey] = useState("");
+  const [baseUrl, setBaseUrl] = useState(status?.base_url ?? legacy?.baseUrl ?? DEFAULT_AI_BASE_URL);
+  const [model, setModel] = useState(status?.model ?? legacy?.model ?? DEFAULT_AI_MODEL);
   const [error, setError] = useState("");
-  const submit = (event: FormEvent) => {
+  const [pending, setPending] = useState(false);
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     const key = apiKey.trim();
     const url = baseUrl.trim();
     const modelName = model.trim();
-    if (!key) { setError("请填写 API Key"); return; }
+    if (!key) { setError("请填写 API Key（服务端只保存加密后的凭证）"); return; }
     if (!modelName) { setError("请填写模型名称"); return; }
     try {
       const parsed = new URL(url);
@@ -75,34 +91,67 @@ function ProviderSettings({
       setError("Base URL 必须是 HTTPS 公网地址，且不能包含账号、查询参数或锚点");
       return;
     }
-    onSave({ apiKey: key, baseUrl: url.replace(/\/+$/, ""), model: modelName });
+    setPending(true); setError("");
+    try {
+      await onSave({ apiKey: key, baseUrl: url.replace(/\/+$/, ""), model: modelName });
+      setApiKey("");
+    } catch (err) {
+      setError(friendlyMessage(err));
+    } finally {
+      setPending(false);
+    }
   };
-  return <form className="ai-settings" onSubmit={submit}>
-    <div className="ai-settings-head"><strong>我的 API</strong><span>Key 只保存在本机</span></div>
-    <p className="ai-settings-note">用于你自己的 DeepSeek/OpenAI 兼容服务。Base URL 填 API 根地址（如 https://api.deepseek.com 或 https://api.openai.com/v1），不要带 /chat/completions。Key 每次对话临时随请求发给服务端转发，不写入数据库；公共电脑请用后清除，生产环境请使用 HTTPS。</p>
-    <label>API Key<input aria-label="API Key" type="password" autoComplete="off" spellCheck={false} value={apiKey} onChange={e => { setApiKey(e.target.value); setError(""); }} placeholder="sk-..." /></label>
+  const migrate = async () => {
+    if (!legacy) return;
+    setPending(true); setError("");
+    try {
+      await onSave({ apiKey: legacy.apiKey, baseUrl: legacy.baseUrl, model: legacy.model });
+      setApiKey("");
+    } catch (err) {
+      setError(friendlyMessage(err));
+    } finally {
+      setPending(false);
+    }
+  };
+  return <form className="ai-settings" onSubmit={e => void submit(e)}>
+    <div className="ai-settings-head"><strong>我的 API</strong><span>服务端加密保存</span></div>
+    <p className="ai-settings-note">Key 只提交一次，由服务端用 AES-GCM 加密保存；浏览器不再持久化 Key，接口只返回末四位。公共电脑请用后清除。</p>
+    {legacy && <div className="ai-settings-warning" role="alert">
+      <p>检测到旧版本保存在本机的 Key。为安全起见不会自动上传，请选择：</p>
+      <div className="ai-settings-actions">
+        <button className="btn btn-primary" type="button" disabled={pending} onClick={() => void migrate()}>迁移到服务端</button>
+        <button className="btn btn-secondary" type="button" disabled={pending} onClick={onDiscardLegacy}>删除本地 Key</button>
+      </div>
+    </div>}
+    {status?.configured && <p className="ai-settings-status">已配置 · sk-…{status.last4 ?? "****"} · {status.model}</p>}
+    <label>API Key<input aria-label="API Key" type="password" autoComplete="off" spellCheck={false} value={apiKey} onChange={e => { setApiKey(e.target.value); setError(""); }} placeholder={status?.configured ? "填写新 Key 以替换" : "sk-..."} /></label>
     <label>Base URL<input aria-label="Base URL" type="url" spellCheck={false} value={baseUrl} onChange={e => { setBaseUrl(e.target.value); setError(""); }} placeholder={DEFAULT_AI_BASE_URL} /></label>
     <label>模型<input aria-label="模型" spellCheck={false} value={model} onChange={e => { setModel(e.target.value); setError(""); }} placeholder={DEFAULT_AI_MODEL} /></label>
     {error && <p className="ai-settings-error" role="alert">{error}</p>}
     <div className="ai-settings-actions">
-      <button className="btn btn-primary" type="submit">保存并使用</button>
-      {value && <button className="btn btn-secondary" type="button" onClick={onClear}>使用服务器默认</button>}
+      <button className="btn btn-primary" type="submit" disabled={pending}>{pending ? "保存中…" : "保存并使用"}</button>
+      {status?.configured && <button className="btn btn-secondary" type="button" disabled={pending} onClick={() => void onClear().catch(err => setError(friendlyMessage(err)))}>清除我的 API</button>}
     </div>
-    <p className="ai-settings-status">{value ? `当前：我的 API · ${value.model}` : "当前：服务器默认配置"}</p>
+    <p className="ai-settings-status">{status?.configured ? `当前：我的 API · ${status.model}` : "当前：服务器默认配置（若已设置）"}</p>
   </form>;
 }
+
 function Chat({
   team,
-  provider,
   settingsOpen,
+  status,
   onSaveProvider,
   onClearProvider,
+  legacy,
+  onDiscardLegacy,
 }: {
   team: TeamSummary;
-  provider: AssistantProviderConfig | null;
   settingsOpen: boolean;
-  onSaveProvider: (value: AssistantProviderConfig) => void;
-  onClearProvider: () => void;
+  status: AssistantCredentialStatus | undefined;
+  onSaveProvider: (input: { apiKey: string; baseUrl: string; model: string }) => Promise<void>;
+  onClearProvider: () => Promise<void>;
+  legacy: LegacyProvider | null;
+  onDiscardLegacy: () => void;
 }) {
   const queryClient = useQueryClient();
   const members = useQuery({ queryKey: ["ai-members", team.id], queryFn: () => listMembers(team.id) });
@@ -124,7 +173,7 @@ function Chat({
     const next: AssistantMessage[] = [...messages.slice(-18), { role: "user", content: text.trim() }];
     setMessages(next); setInput("");
     try {
-      const reply = await chatWithAssistant(team.id, next, provider);
+      const reply = await chatWithAssistant(team.id, next);
       if (alive.current) {
         setMessages([...next, { role: "assistant", content: reply.answer }]); setDraft(reply.draft);
       }
@@ -146,10 +195,11 @@ function Chat({
     } finally { lock.current = false; if (alive.current) setBusy(false); }
   }
   if (settingsOpen) {
-    return <ProviderSettings value={provider} onSave={onSaveProvider} onClear={onClearProvider} />;
+    return <ProviderSettings key={status?.updated_at ?? "new"} status={status} legacy={legacy} onSave={onSaveProvider} onClear={onClearProvider} onDiscardLegacy={onDiscardLegacy} />;
   }
   return <>
     <div className="ai-context"><span className="ai-context-dot" /><span>{team.name}</span><span className="ai-context-label">团队空间</span></div>
+    {legacy && <p className="ai-settings-warning" role="alert">检测到旧版本地 API Key；请点 ⚙ 显式迁移到服务端或删除本地 Key。</p>}
     <details className="ai-disclosure"><summary>数据使用说明 · AI 回复请核对</summary><p>发送后，将把本团队可见待办、未来31天日程及对话发给 AI 服务。回复可能有误，请核对。</p></details>
     <div className="ai-messages" role="log" aria-label="AI 对话记录" ref={log}>
       {!messages.length && <div className="ai-welcome">
@@ -183,16 +233,22 @@ function Chat({
       <textarea id="ai-message" placeholder="询问待办，或描述要创建的活动…" value={input} maxLength={AI_MESSAGE_MAX} onChange={e => setInput(e.target.value)} disabled={busy} />
       <button className="ai-send" aria-label="发送" title="发送消息" disabled={busy || !input.trim()}><span aria-hidden="true">↑</span></button>
     </form>
-    <div className="ai-footer">{provider ? "同频 AI · 我的 API · 活动由你确认后创建" : "同频 AI · 活动由你确认后创建"}</div>
+    <div className="ai-footer">{status?.configured ? "同频 AI · 我的 API（服务端加密） · 活动由你确认后创建" : "同频 AI · 活动由你确认后创建"}</div>
   </>;
 }
 export default function AiAssistant({ currentTeamId, onHide }: { currentTeamId: number; onHide: () => void }) {
   const teams = useTeams();
   const me = useMe();
   const userId = me.data?.id;
-  const storedProvider = useMemo(() => loadProvider(userId), [userId]);
-  const [providerOverride, setProviderOverride] = useState<{ userId: number | undefined; value: AssistantProviderConfig | null } | null>(null);
-  const provider = providerOverride && providerOverride.userId === userId ? providerOverride.value : storedProvider;
+  const queryClient = useQueryClient();
+  const credentials = useQuery({
+    queryKey: ["ai-credentials", userId],
+    queryFn: getAssistantCredentials,
+    enabled: Boolean(userId),
+  });
+  const legacy = useMemo(() => loadLegacyProvider(userId), [userId]);
+  const [legacyDismissed, setLegacyDismissed] = useState(false);
+  const visibleLegacy = legacyDismissed ? null : legacy;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [chosen, setChosen] = useState(0);
   const [open, setOpen] = useState(false);
@@ -209,15 +265,21 @@ export default function AiAssistant({ currentTeamId, onHide }: { currentTeamId: 
     return { x: Math.max(minX, Math.min(x, maxX)), y: Math.max(GAP, Math.min(y, window.innerHeight - height - GAP)) };
   };
   const shown = clamp(position.x, position.y);
-  function saveProvider(value: AssistantProviderConfig) {
-    if (userId) localStorage.setItem(providerStorageKey(userId), JSON.stringify(value));
-    setProviderOverride({ userId, value });
+  async function saveProvider(input: { apiKey: string; baseUrl: string; model: string }) {
+    await saveAssistantCredentials(input);
+    clearLegacyProvider(userId);
+    setLegacyDismissed(true);
+    await queryClient.invalidateQueries({ queryKey: ["ai-credentials", userId] });
     setSettingsOpen(false);
   }
-  function clearProvider() {
-    if (userId) localStorage.removeItem(providerStorageKey(userId));
-    setProviderOverride({ userId, value: null });
+  async function clearProvider() {
+    await deleteAssistantCredentials();
+    await queryClient.invalidateQueries({ queryKey: ["ai-credentials", userId] });
     setSettingsOpen(false);
+  }
+  function discardLegacy() {
+    clearLegacyProvider(userId);
+    setLegacyDismissed(true);
   }
   useEffect(() => {
     const resize = () => setPosition(p => ({ ...p }));
@@ -251,7 +313,7 @@ export default function AiAssistant({ currentTeamId, onHide }: { currentTeamId: 
         <button aria-label="隐藏 AI 助手" onClick={onHide}>×</button>
       </header>
       {!currentTeamId && !settingsOpen && <label className="ai-team">选择团队<select aria-label="AI 助手团队" value={selected?.id || ""} onChange={e => setChosen(Number(e.target.value))}>{teams.data?.items.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
-      {selected ? <Chat key={selected.id} team={selected} provider={provider} settingsOpen={settingsOpen} onSaveProvider={saveProvider} onClearProvider={clearProvider} /> : settingsOpen ? <ProviderSettings value={provider} onSave={saveProvider} onClear={clearProvider} /> : <p>请先创建或加入团队。{teams.isError ? "团队加载失败，请刷新重试。" : ""}</p>}
+      {selected ? <Chat key={selected.id} team={selected} settingsOpen={settingsOpen} status={credentials.data} legacy={visibleLegacy} onDiscardLegacy={discardLegacy} onSaveProvider={saveProvider} onClearProvider={clearProvider} /> : settingsOpen ? <ProviderSettings key={credentials.data?.updated_at ?? "new"} status={credentials.data} legacy={visibleLegacy} onSave={saveProvider} onClear={clearProvider} onDiscardLegacy={discardLegacy} /> : <p>请先创建或加入团队。{teams.isError ? "团队加载失败，请刷新重试。" : ""}</p>}
     </> : <button className="ai-launcher" aria-label="✦ AI 助手" title="点击打开，拖动移动" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; }} onClick={e => { if (e.detail === 0) setOpen(true); }}><span className="ai-launcher-symbol" aria-hidden="true">✦</span><span>AI 助手</span></button>}
   </aside>;
 }

@@ -22,7 +22,7 @@ export default function FileResourceCard({
   const [failed, setFailed] = useState(false);
   const { confirm, confirmDialog } = useConfirm();
   const file = doc.file;
-  // 预览/下载链接把令牌放查询参数：<img>/<object>/<a download> 都带不了 Authorization 头。
+  // Cookie 会话由浏览器自动携带；旧 Bearer 客户端才追加 query token。
   const token = getToken();
   const download = documentFileUrl(teamId, doc.id, false, doc.version, token);
   const preview = file?.inline ? documentFileUrl(teamId, doc.id, true, doc.version, token) : null;

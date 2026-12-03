@@ -55,15 +55,29 @@ it("服务不可用时保留输入供重试", async () => {
   expect(screen.getByLabelText("给 AI 助手发送消息")).toHaveValue("我的待办");
 });
 
-it("可以配置自己的 API 并在对话时发送，使用服务器默认时不再携带", async () => {
-  type ChatBody = { provider?: { api_key: string; base_url: string; model: string } };
-  const captured: { body: ChatBody | null } = { body: null };
+it("配置只提交到服务端，对话不再携带 provider", async () => {
+  type ChatBody = { messages: unknown[]; provider?: unknown };
+  const captured: { chat: ChatBody | null; put: Record<string, unknown> | null } = { chat: null, put: null };
+  let configured = false;
   mockFetch((url, init) => {
     if (url === "/api/v1/auth/me") return jsonResponse(USER);
     if (url === "/api/v1/teams/1") return jsonResponse(TEAM);
     if (url.startsWith("/api/v1/teams?")) return jsonResponse({ items: [TEAM], total: 1 });
+    if (url === "/api/v1/me/ai-credentials") {
+      if (init?.method === "PUT") {
+        captured.put = JSON.parse(String(init.body));
+        configured = true;
+        return jsonResponse({
+          configured: true, last4: "rivate", base_url: "https://api.example.com/v1",
+          model: "my-model", updated_at: "2026-12-03T00:00:00Z", key_version: 1,
+        });
+      }
+      return jsonResponse(configured
+        ? { configured: true, last4: "rivate", base_url: "https://api.example.com/v1", model: "my-model", updated_at: "2026-12-03T00:00:00Z", key_version: 1 }
+        : { configured: false, last4: null, base_url: null, model: null, updated_at: null, key_version: null });
+    }
     if (url.endsWith("/assistant/chat")) {
-      captured.body = JSON.parse(String(init.body)) as ChatBody;
+      captured.chat = JSON.parse(String(init.body)) as ChatBody;
       return jsonResponse({ answer: "收到", draft: null });
     }
     return jsonResponse({ items: [], total: 0 });
@@ -77,24 +91,46 @@ it("可以配置自己的 API 并在对话时发送，使用服务器默认时�
   fireEvent.change(screen.getByLabelText("模型"), { target: { value: "my-model" } });
   fireEvent.click(screen.getByRole("button", { name: "保存并使用" }));
 
+  await waitFor(() => expect(captured.put).toEqual({
+    api_key: "sk-user-private", base_url: "https://api.example.com/v1", model: "my-model",
+  }));
+  expect(localStorage.getItem("teamsync.ai.provider.1")).toBeNull();
+
   fireEvent.change(await screen.findByLabelText("给 AI 助手发送消息"), { target: { value: "我的待办" } });
   fireEvent.click(screen.getByRole("button", { name: "发送" }));
-  await waitFor(() => expect(captured.body?.provider).toEqual({
-    api_key: "sk-user-private",
-    base_url: "https://api.example.com/v1",
-    model: "my-model",
-  }));
-  expect(localStorage.getItem("teamsync.ai.provider.1")).toContain("sk-user-private");
+  await waitFor(() => expect(captured.chat).not.toBeNull());
+  expect(captured.chat?.provider).toBeUndefined();
   expect(screen.getByText("收到")).toBeVisible();
+});
 
-  captured.body = null;
-  fireEvent.click(screen.getByRole("button", { name: "AI 设置" }));
-  fireEvent.click(screen.getByRole("button", { name: "使用服务器默认" }));
-  expect(screen.getByText("收到")).toBeVisible();
-  fireEvent.change(await screen.findByLabelText("给 AI 助手发送消息"), { target: { value: "再问一次" } });
-  fireEvent.click(screen.getByRole("button", { name: "发送" }));
-  await waitFor(() => expect(captured.body).not.toBeNull());
-  const lastBody = captured.body as ChatBody | null;
-  expect(lastBody?.provider).toBeUndefined();
+it("检测到旧本地 Key 时不自动上传，用户明确迁移后才写入服务端", async () => {
+  const putBodies: Record<string, unknown>[] = [];
+  localStorage.setItem("teamsync.ai.provider.1", JSON.stringify({
+    apiKey: "sk-legacy", baseUrl: "https://api.example.com", model: "legacy-model",
+  }));
+  mockFetch((url, init) => {
+    if (url === "/api/v1/auth/me") return jsonResponse(USER);
+    if (url === "/api/v1/teams/1") return jsonResponse(TEAM);
+    if (url.startsWith("/api/v1/teams?")) return jsonResponse({ items: [TEAM], total: 1 });
+    if (url === "/api/v1/me/ai-credentials") {
+      if (init?.method === "PUT") {
+        putBodies.push(JSON.parse(String(init.body)));
+        return jsonResponse({ configured: true, last4: "gacy", base_url: "https://api.example.com", model: "legacy-model", updated_at: "2026-12-03T00:00:00Z", key_version: 1 });
+      }
+      return jsonResponse({ configured: false, last4: null, base_url: null, model: null, updated_at: null, key_version: null });
+    }
+    return jsonResponse({ items: [], total: 0 });
+  });
+  renderApp(["/app/teams/1/members"]);
+  fireEvent.click(await screen.findByRole("button", { name: "✦ AI 助手" }), { detail: 0 });
+  fireEvent.click(await screen.findByRole("button", { name: "AI 设置" }));
+
+  expect(await screen.findByText(/检测到旧版本保存在本机的 Key/)).toBeVisible();
+  expect(putBodies).toHaveLength(0);
+
+  fireEvent.click(screen.getByRole("button", { name: "迁移到服务端" }));
+  await waitFor(() => expect(putBodies).toEqual([{
+    api_key: "sk-legacy", base_url: "https://api.example.com", model: "legacy-model",
+  }]));
   expect(localStorage.getItem("teamsync.ai.provider.1")).toBeNull();
 });

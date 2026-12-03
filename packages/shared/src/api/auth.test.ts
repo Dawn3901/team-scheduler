@@ -31,7 +31,7 @@ afterEach(() => {
 });
 
 describe("login", () => {
-  it("posts credentials, persists the token and returns the user", async () => {
+  it("posts credentials and returns the user without storing the JWT", async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({ access_token: "token-1", token_type: "bearer", user: USER }),
     );
@@ -39,7 +39,7 @@ describe("login", () => {
     const result = await login({ username: "lin", password: "correct-horse" });
 
     expect(result.user).toEqual(USER);
-    expect(getToken()).toBe("token-1");
+    expect(getToken()).toBeNull();
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe("/api/v1/auth/login");
     expect(init?.method).toBe("POST");
@@ -63,7 +63,7 @@ describe("login", () => {
 });
 
 describe("register", () => {
-  it("sends the optional email and persists the token", async () => {
+  it("sends the optional email without storing the JWT", async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({ access_token: "token-2", token_type: "bearer", user: USER }, 201),
     );
@@ -75,7 +75,7 @@ describe("register", () => {
       email: "lin@example.com",
     });
 
-    expect(getToken()).toBe("token-2");
+    expect(getToken()).toBeNull();
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe("/api/v1/auth/register");
     expect(JSON.parse(String(init?.body))).toMatchObject({
@@ -97,11 +97,14 @@ describe("session", () => {
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer token-3");
   });
 
-  it("clears the token on logout", () => {
+  it("clears the old token and asks the server to expire cookies", async () => {
     setToken("token-4");
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
 
-    logout();
+    await logout();
 
     expect(getToken()).toBeNull();
+    await Promise.resolve();
+    expect(fetchMock.mock.calls.some(([url]) => url === "/api/v1/auth/logout")).toBe(true);
   });
 });
