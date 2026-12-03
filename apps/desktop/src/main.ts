@@ -15,18 +15,21 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { resolveServerUrl, type DesktopConfig } from "./serverConfig";
+
 /**
  * 桌面壳：
- * - 开发：设置 TEAMSYNC_WEB_URL 或传 --web-url=http://127.0.0.1:5173 走 Vite HMR。
- * - 默认：通过 app:// 协议加载 apps/web/dist，不依赖本地 Web 服务。
+ * - 安装包默认加载 desktop.config.json 里的远程 HTTPS 服务器（薄客户端）；
+ * - 开发可用 --server-url / TEAMSYNC_SERVER_URL 指向本地 Vite；
+ * - --local 仍保留 app:// 加载 apps/web/dist 的旧模式，方便离线冒烟；
  * - W4：托盘、关闭到托盘、系统通知、点击通知回到对应活动/任务。
  * 不碰本地数据库；通知内容由渲染进程按站内通知产生，主进程只负责展示与导航。
  */
-const webUrlArg = process.argv.find((arg) => arg.startsWith("--web-url="));
-const DEV_URL = webUrlArg?.slice("--web-url=".length) ?? process.env.TEAMSYNC_WEB_URL;
 const SMOKE_TEST = process.argv.includes("--smoke-test");
+const LOCAL_MODE = process.argv.includes("--local");
 const APP_ORIGIN = "app://teamsync";
 const APP_NAME = "TeamSync（同频）";
+const CONFIG_NAME = "desktop.config.json";
 const WEB_DIST = path.join(__dirname, "..", "..", "web", "dist");
 const TRAY_ICON = path.join(__dirname, "..", "assets", "tray.png");
 const NOTIFY_CHANNEL = "teamsync:notify";
@@ -45,6 +48,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 let mainWindow: BrowserWindow | null = null;
+let serverUrl: string | null = null;
 let tray: Tray | null = null;
 let trayError: string | null = null;
 let isQuitting = false;
@@ -59,6 +63,42 @@ interface DesktopNotification {
   title: string;
   body?: string;
   target: NavigateTarget;
+}
+
+/** 读取应用根目录（开发）或 resources/（安装包）的服务器配置。 */
+function readDesktopConfig(): DesktopConfig {
+  const candidates = app.isPackaged
+    ? [path.join(process.resourcesPath, CONFIG_NAME)]
+    : [path.join(__dirname, "..", CONFIG_NAME), path.join(app.getAppPath(), CONFIG_NAME)];
+
+  for (const file of candidates) {
+    try {
+      const parsed: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
+      if (parsed && typeof parsed === "object") {
+        return parsed as DesktopConfig;
+      }
+    } catch {
+      // 文件不存在或损坏时继续尝试下一个位置；真正缺配置会在 whenReady 报错。
+    }
+  }
+  return {};
+}
+
+function resolveConfiguredServerUrl(): string | null {
+  if (LOCAL_MODE) {
+    return null;
+  }
+  const serverArg = process.argv.find((arg) => arg.startsWith("--server-url="));
+  const legacyArg = process.argv.find((arg) => arg.startsWith("--web-url="));
+  const argument = serverArg?.slice("--server-url=".length)
+    ?? legacyArg?.slice("--web-url=".length);
+  return resolveServerUrl({
+    argument,
+    env: process.env.TEAMSYNC_SERVER_URL,
+    legacyEnv: process.env.TEAMSYNC_WEB_URL,
+    config: readDesktopConfig().serverUrl,
+    packaged: app.isPackaged,
+  });
 }
 
 /** 把 app://teamsync/... 映射到 apps/web/dist；找不到文件时回退 index.html（SPA 路由）。 */
@@ -103,15 +143,23 @@ function createWindow(): BrowserWindow {
     },
   });
 
-  const allowedPrefix = DEV_URL ? new URL(DEV_URL).origin : APP_ORIGIN;
-
   window.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url);
     return { action: "deny" };
   });
 
   window.webContents.on("will-navigate", (event, url) => {
-    if (!url.startsWith(allowedPrefix)) {
+    let sameOrigin = false;
+    if (serverUrl) {
+      try {
+        sameOrigin = new URL(url).origin === new URL(serverUrl).origin;
+      } catch {
+        sameOrigin = false;
+      }
+    } else {
+      sameOrigin = url === APP_ORIGIN || url.startsWith(`${APP_ORIGIN}/`);
+    }
+    if (!sameOrigin) {
       event.preventDefault();
     }
   });
@@ -130,12 +178,12 @@ function createWindow(): BrowserWindow {
     }
   });
 
-  const target = DEV_URL ?? `${APP_ORIGIN}/`;
+  const target = serverUrl ?? `${APP_ORIGIN}/`;
   window.loadURL(target).catch((error: unknown) => {
     if (!SMOKE_TEST) {
       dialog.showErrorBox(
         "无法打开 TeamSync",
-        `加载 ${target} 失败。开发模式请先启动前端（make dev）；本地构建请先执行 pnpm --filter @teamsync/web build。\n\n${String(error)}`,
+        `加载 ${target} 失败。请检查服务器地址、网络和 HTTPS 证书；本地模式请先执行 pnpm --filter @teamsync/web build。\n\n${String(error)}`,
       );
     }
     app.exit(1);
@@ -382,6 +430,19 @@ if (!gotSingleInstanceLock) {
   registerIpc();
 
   app.whenReady().then(async () => {
+    try {
+      serverUrl = resolveConfiguredServerUrl();
+      if (app.isPackaged && !serverUrl) {
+        throw new Error(
+          `缺少 ${CONFIG_NAME} 的 serverUrl；安装包必须配置远程 HTTPS 服务器`,
+        );
+      }
+    } catch (error) {
+      dialog.showErrorBox("TeamSync 配置错误", String(error));
+      app.exit(1);
+      return;
+    }
+
     // 去掉 Windows/Linux 默认应用菜单栏；托盘菜单不受影响。
     if (process.platform !== "darwin") {
       Menu.setApplicationMenu(null);

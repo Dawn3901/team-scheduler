@@ -26,6 +26,7 @@
 | [CR-021](CR-021-auth-login-rate-limit.md) | 登录失败限流（AUTH-7） | **用户要求 · 已实施 · 待 A/B 复核**（2026-12-02） | 429 `RATE_LIMITED` 实际启用；单进程内存计数，无迁移 |
 | [CR-022](CR-022-ai-user-provider.md) | AI 助手支持用户自带 API | **已被 CR-023 取代**（2026-12-03） | 原 localStorage 方案不再使用；交互保留 |
 | [CR-023](CR-023-ai-credentials-vault.md) | AI 凭证库、Chat 去 Key 与 Cookie 会话 | **用户要求 · 已实施 · 待 A/B 复核**（2026-12-03） | AES-GCM 凭证库、HttpOnly Cookie + CSRF、限流；迁移 `b7c9e2a1d4f6` |
+| [CR-024](CR-024-desktop-remote-package.md) | 桌面端远程薄客户端与 Windows 安装包 | **用户要求 · 实施中 · 待验收**（2026-12-03） | 默认加载 HTTPS 服务端；electron-builder NSIS/portable；无 API/DB/WS 变更 |
 
 > **本期排期顺序**：CR-006 → CR-007 → CR-002（2026-11-09 决定）。整体排期见 [六周计划 §5 P1 排期](../01-六周项目计划.md) 和 [W2 进度与 P1 排期](../dev/08-W2进度与P1排期-2026-11-09.md)；任一门禁风险时 P1 先让路。
 >

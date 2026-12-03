@@ -2,17 +2,69 @@
   "name": "@teamsync/desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "TeamSync Electron 桌面壳：加载同一套 Web 构建",
+  "description": "TeamSync Electron 桌面壳：远程加载同一套 Web",
+  "author": "TeamSync",
   "main": "dist/main.js",
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsc -p tsconfig.json && node --test tests/serverConfig.test.cjs",
     "start": "electron .",
-    "dev": "tsc -p tsconfig.json && electron ."
+    "dev": "tsc -p tsconfig.json && electron .",
+    "dist": "tsc -p tsconfig.json && pnpm dlx electron-builder@26.18.0 --win nsis portable",
+    "dist:dir": "tsc -p tsconfig.json && pnpm dlx electron-builder@26.18.0 --win --dir"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",
     "electron": "^45.2.1",
     "typescript": "^6.0.3"
+  },
+  "build": {
+    "appId": "com.teamsync.desktop",
+    "productName": "TeamSync",
+    "asar": true,
+    "directories": {
+      "output": "../../release"
+    },
+    "files": [
+      "dist/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "desktop.config.json",
+        "to": "desktop.config.json"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "TeamSync",
+      "artifactName": "TeamSync-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "TeamSync-${version}-portable.exe"
+    }
   }
 }
