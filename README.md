@@ -21,7 +21,7 @@ TeamSync 是面向 **3–20 人小团队**的共享日程 + 轻量任务协作�
 | 个人日历「我的日程」（CAL-9 / CR-019） | ✅ 月/周/任务清单三视图，按用户时区显示 |
 | 团队资源空间（RESOURCE-1/2/3） | ✅ Markdown、表格、文件上传下载与拖拽上传 |
 | 团队沟通（CR-016） | ✅ 通告、对象内讨论、@ 成员与收件箱 |
-| AI 助手（可选，CR-014/CR-022） | ✅ 可用服务器默认配置，或在 AI 助手中配置自己的 API Key；未配置时提示不可用 |
+| AI 助手（可选，CR-014/CR-023） | ✅ 可用服务器默认配置，或在 AI 助手中保存自己的 API Key（服务端加密）；未配置时提示不可用 |
 | 桌面端 Electron | ✅ Web + 托盘 + 关闭到托盘 + 系统通知；系统通知实际弹窗/点击需现场确认；无安装包（`electron-builder` 未接入），通过 `TEAMSYNC_WEB_URL` 加载服务器 Web |
 | Android 原生 WebView 壳 | 🟡 代码与 APK 构建记录见 [Android README](apps/mobile/todolist/README.md)；**未真机验证**，构建前需把服务器地址改为可访问地址 |
 | 单进程部署（`SERVE_WEB=1` 同源托管 Web + API + WS） | ✅ 用户验证通过（W5-05）；HTTPS 与 Windows 安装包未验证 |

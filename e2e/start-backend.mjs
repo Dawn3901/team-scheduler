@@ -40,6 +40,11 @@ const env = {
   SECRET_KEY: process.env.SECRET_KEY ?? "e2e-secret-key-with-at-least-32-bytes",
   DATABASE_URL: `sqlite:///${dbPath.replace(/\\/g, "/")}`,
   LOG_LEVEL: "WARNING",
+  // CR-023：E2E 也要有固定主密钥；仅测试值。
+  AI_CREDENTIAL_KEY:
+    process.env.AI_CREDENTIAL_KEY ?? Buffer.from("t".repeat(32)).toString("base64"),
+  AI_DAILY_QUOTA: "1000",
+  COOKIE_SECURE: "0",
 };
 
 const children = new Set();

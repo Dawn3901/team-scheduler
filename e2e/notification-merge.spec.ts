@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { apiRequest } from "./session";
+
 /**
  * CR-015：同一活动反复改期，通知只保留一条“活动变更”，不随次数堆叠。
  * CR-016 后入口合并为「通知」页的“全部动态”标签。
@@ -35,84 +37,58 @@ test("同一活动连续改期后，通知中心合并为一条并可展开历�
   await guest.getByRole("form", { name: "加入团队表单" }).getByRole("button", { name: "加入团队" }).click();
   await expect(guest.getByRole("heading", { name: "团队日历", exact: true })).toBeVisible();
 
-  const guestId = await guest.evaluate(async () => {
-    const token = localStorage.getItem("teamsync.token");
-    const me = await (await fetch("/api/v1/auth/me", { headers: { Authorization: `Bearer ${token}` } })).json();
-    return me.id as number;
-  });
+  const guestMe = await apiRequest<{ id: number }>(guest, "/auth/me");
+  const guestId = guestMe.body.id;
 
   // 组织者建活动并邀请 guest。
-  const eventId = await owner.evaluate(async ({ team, guestId }) => {
-    const token = localStorage.getItem("teamsync.token");
-    const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
-    const start = new Date(Date.now() + 3 * 24 * 3600 * 1000);
-    const created = await (
-      await fetch(`/api/v1/teams/${team}/events`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          title: "合并测试评审",
-          start_at: start.toISOString(),
-          end_at: new Date(start.getTime() + 3600_000).toISOString(),
-          participant_ids: [guestId],
-        }),
-      })
-    ).json();
-    return created.id as number;
-  }, { team: teamId, guestId });
+  const start = new Date(Date.now() + 3 * 24 * 3600 * 1000);
+  const created = await apiRequest<{ id: number }>(owner, `/teams/${teamId}/events`, {
+    method: "POST",
+    body: {
+      title: "合并测试评审",
+      start_at: start.toISOString(),
+      end_at: new Date(start.getTime() + 3600_000).toISOString(),
+      participant_ids: [guestId],
+    },
+  });
+  const eventId = created.body.id;
 
   // 被邀请人先接受，改期才会触发“重新确认”。
-  await guest.evaluate(async ({ team, eventId }) => {
-    const token = localStorage.getItem("teamsync.token");
-    await fetch(`/api/v1/events/${eventId}/rsvp`, {
-      method: "PATCH",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ response: "accepted" }),
-    });
-  }, { team: teamId, eventId });
+  await apiRequest(guest, `/events/${eventId}/rsvp`, {
+    method: "PATCH",
+    body: { response: "accepted" },
+  });
 
   // 连续改期 3 次（每次改完重新接受）。
   for (let index = 1; index <= 3; index += 1) {
-    await owner.evaluate(async ({ team, eventId, index }) => {
-      const token = localStorage.getItem("teamsync.token");
-      const start = new Date(Date.now() + (3 + index) * 24 * 3600 * 1000);
-      await fetch(`/api/v1/events/${eventId}`, {
-        method: "PATCH",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          start_at: start.toISOString(),
-          end_at: new Date(start.getTime() + 3600_000).toISOString(),
-        }),
-      });
-    }, { team: teamId, eventId, index });
-    await guest.evaluate(async ({ eventId }) => {
-      const token = localStorage.getItem("teamsync.token");
-      await fetch(`/api/v1/events/${eventId}/rsvp`, {
-        method: "PATCH",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ response: "accepted" }),
-      });
-    }, { eventId });
+    const next = new Date(Date.now() + (3 + index) * 24 * 3600 * 1000);
+    await apiRequest(owner, `/events/${eventId}`, {
+      method: "PATCH",
+      body: {
+        start_at: next.toISOString(),
+        end_at: new Date(next.getTime() + 3600_000).toISOString(),
+      },
+    });
+    await apiRequest(guest, `/events/${eventId}/rsvp`, {
+      method: "PATCH",
+      body: { response: "accepted" },
+    });
   }
 
   await guest.locator(".app-sidebar").getByRole("link", { name: "通知" }).click();
   await expect(guest.getByRole("heading", { name: "通知", exact: true })).toBeVisible();
 
   const groups = guest.getByTestId("notice-group");
-  // 邀请 1 组 + 活动变更 1 组：改期 3 次也只留一条，不再按次数堆叠。
   await expect(groups).toHaveCount(2);
   const changeGroup = groups.filter({ hasText: "活动变更" });
   await expect(changeGroup).toHaveCount(1);
   await expect(changeGroup).not.toContainText("×");
 
-  // 接口层面同样只有一条：不是前端折叠掩盖了重复数据。
-  const summary = await guest.evaluate(async () => {
-    const token = localStorage.getItem("teamsync.token");
-    const data = await (
-      await fetch("/api/v1/notifications?limit=100", { headers: { Authorization: `Bearer ${token}` } })
-    ).json();
-    return (data.items as Array<{ type: string }>).map(item => item.type);
-  });
+  const summaryResponse = await apiRequest<{ items: { type: string }[] }>(
+    guest,
+    "/notifications?limit=100",
+  );
+  const summary = summaryResponse.body.items.map((item) => item.type);
   expect(summary.filter(type => type === "event.updated")).toHaveLength(1);
   expect(summary.filter(type => type === "event.invited")).toHaveLength(1);
 });

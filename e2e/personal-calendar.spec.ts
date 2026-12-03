@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { apiRequest } from "./session";
+
 async function setupOwner(page: Page) {
   const suffix = `${Date.now()}${Math.random().toString(36).slice(2, 6)}`;
   const teamName = `个人日历团队${suffix}`;
@@ -65,20 +67,15 @@ test("个人日程可增删改，并在团队忙闲中只显示忙碌", async ({
   await join.getByRole("button", { name: "加入团队" }).click();
   await expect(mate.getByRole("heading", { name: "团队日历", exact: true })).toBeVisible();
 
-  const availability = await mate.evaluate(async () => {
-    const token = localStorage.getItem("teamsync.token");
-    const teams = await (await fetch("/api/v1/teams?limit=100", { headers: { Authorization: `Bearer ${token}` } })).json();
-    const teamId = teams.items[0].id;
-    const from = new Date();
-    from.setUTCDate(from.getUTCDate() - 1);
-    const to = new Date();
-    to.setUTCDate(to.getUTCDate() + 3);
-    const response = await fetch(
-      `/api/v1/teams/${teamId}/availability?from=${from.toISOString()}&to=${to.toISOString()}`,
-      { headers: { Authorization: `Bearer ${token}` } },
-    );
-    return { status: response.status, body: await response.json() };
-  });
+  const teams = await apiRequest<{ items: { id: number }[] }>(mate, "/teams?limit=100");
+  const mateTeamId = teams.body.items[0].id;
+  const from = new Date();
+  from.setUTCDate(from.getUTCDate() - 1);
+  const to = new Date();
+  to.setUTCDate(to.getUTCDate() + 3);
+  const availability = await apiRequest<{
+    members: { blocks: { event_id: number | null; title: string | null; busy: boolean }[] }[];
+  }>(mate, `/teams/${mateTeamId}/availability?from=${from.toISOString()}&to=${to.toISOString()}`);
   expect(availability.status).toBe(200);
   const personalBlocks = availability.body.members.flatMap((member: { blocks: { event_id: number | null; title: string | null; busy: boolean }[] }) =>
     member.blocks.filter((block) => block.event_id === null),
