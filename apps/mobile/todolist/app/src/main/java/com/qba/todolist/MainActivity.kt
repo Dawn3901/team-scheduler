@@ -27,8 +27,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private lateinit var progress: ProgressBar
     private lateinit var error: TextView
-    // 修改此地址即可切换服务器；模拟器使用 localhost 时需要 adb reverse。
-    private val serverUrl = "http://127.0.0.1:5173/"
+    // 生产服务器；局域网调试可临时改为电脑 IP 或 adb reverse 的地址。
+    private val serverUrl = "https://teamsync.dawnzxx.icu/"
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {

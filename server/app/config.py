@@ -69,8 +69,6 @@ class Settings(BaseSettings):
     # W5-05：单进程部署时由 FastAPI 托管 apps/web/dist；默认关闭，开发仍用 Vite。
     serve_web: bool = False
     web_dist: str = str(ROOT_DIR / "apps" / "web" / "dist")
-    # make seed 的演示账号密码；不设时种子脚本会明确报错。
-    seed_password: str | None = None
     # 上传头像目录（AUTH-8）：默认 server/data/avatars，随数据库一起备份。
     avatar_dir: str = str(SERVER_DIR / "data" / "avatars")
     # 团队资源文件目录（RESOURCE-2）：默认 server/data/files，按团队分目录，随数据库一起备份。

@@ -1,195 +1,191 @@
 # TeamSync（同频）
 
-> 把“队友什么时候有空、这件事谁负责、什么时候截止”放在同一张日历上。
+面向 3–20 人小团队的共享日程 + 轻量任务协作工具：团队日历、活动邀请/RSVP、忙闲冲突、任务截止、通知提醒、团队资源空间与 AI 助手。
 
-TeamSync 是面向 **3–20 人小团队**的共享日程 + 轻量任务协作工具：用一张团队日历组织活动，用 RSVP 确认谁到场，用忙闲视图避开时间冲突，并把任务截止日直接放到日历上。
+三端共用一套 Web 功能：Web、Windows Electron 桌面壳、Android WebView 壳。本仓库是最终源码包，不包含测试、演示原型、部署材料和过程文档。
 
-- **适合**：课程小组、社团项目组、小型创业团队，以及任何需要频繁约时间的 3–20 人团队。
-- **不适合**：需要 IM、视频会议、复杂项目管理、排班考勤、企业级权限体系的组织。
-- **形态**：Web（全功能）+ Windows 桌面（托盘、系统通知）+ Android（本地定时通知）。一套数据、三个入口。
+## 技术栈
 
-![桌面端：团队周视图、成员忙闲与待回应邀请](demo/preview.png)
+- 服务端：Python 3.12、FastAPI、SQLAlchemy 2.0、Alembic、SQLite、WebSocket
+- Web：React 19、Vite、TypeScript、TanStack Query
+- 桌面：Electron 45、TypeScript、electron-builder
+- Android：Kotlin、WebView、AlarmManager
+- 共享：`packages/shared` 的 API Client、类型、日期工具
 
-## 当前状态
+## 源代码清单
 
-> 这是一个软件工程课程项目。仓库骨架于 2026-10-27 建立，**正式产品尚未上线**；以下状态截至 **2026-12-02**，描述的是已冻结的 P0 交付范围与已授权扩展。
+```text
+team-scheduler/
+├── README.md
+├── Makefile
+├── package.json
+├── pnpm-lock.yaml
+├── pnpm-workspace.yaml
+├── .env.example
+├── .gitignore
+│
+├── server/
+│   ├── app/                    # FastAPI 路由、服务、模型、schema、调度器
+│   ├── migrations/             # Alembic 迁移
+│   ├── data/.gitkeep
+│   ├── alembic.ini
+│   └── pyproject.toml
+│
+├── apps/
+│   ├── web/
+│   │   ├── src/                # React 页面、组件、hooks、lib
+│   │   ├── index.html
+│   │   ├── package.json
+│   │   ├── tsconfig.json
+│   │   ├── vite.config.ts
+│   │   └── eslint.config.js
+│   ├── desktop/
+│   │   ├── src/                # Electron main / preload / serverConfig
+│   │   ├── assets/             # 安装包图标、托盘图标
+│   │   ├── desktop.config.json # 远程服务器地址
+│   │   ├── package.json
+│   │   └── tsconfig.json
+│   └── mobile/todolist/
+│       ├── app/src/            # Kotlin、Manifest、资源、WebView 壳
+│       ├── app/build.gradle.kts
+│       ├── gradle/             # 含 gradle-wrapper.jar
+│       ├── gradle.properties
+│       ├── gradlew / gradlew.bat
+│       ├── build.gradle.kts
+│       └── settings.gradle.kts
+│
+├── packages/shared/
+│   ├── src/                    # API Client、WS、日期、类型
+│   ├── package.json
+│   └── tsconfig.json
+│
+├── scripts/
+│   ├── init_env.py             # 生成 .env
+│   └── build_android.mjs       # Android 构建入口
+│
+└── docs/
+    └── 用户手册.md
+```
 
-| 能力 | 状态 |
-|---|---|
-| 正式 Web（账号、团队、日历、活动、RSVP、忙闲、任务、通知） | ✅ 可运行；P0 主流程与已授权扩展已接通 |
-| 登录失败限流（AUTH-7 / CR-021） | ✅ 同 IP + 用户名 5 次/60 秒，超限返回 429 |
-| 个人日历「我的日程」（CAL-9 / CR-019） | ✅ 月/周/任务清单三视图，按用户时区显示 |
-| 团队资源空间（RESOURCE-1/2/3） | ✅ Markdown、表格、文件上传下载与拖拽上传 |
-| 团队沟通（CR-016） | ✅ 通告、对象内讨论、@ 成员与收件箱 |
-| AI 助手（可选，CR-014/CR-023） | ✅ 可用服务器默认配置，或在 AI 助手中保存自己的 API Key（服务端加密）；未配置时提示不可用 |
-| 桌面端 Electron | ✅ 远程 HTTPS 薄客户端 + 托盘 + 关闭到托盘 + 系统通知；NSIS/portable 安装包配置已接入；真实弹窗/点击与安装包待人工验收 |
-| Android 原生 WebView 壳 | 🟡 代码与 APK 构建记录见 [Android README](apps/mobile/todolist/README.md)；**未真机验证**，构建前需把服务器地址改为可访问地址 |
-| 单进程部署（`SERVE_WEB=1` 同源托管 Web + API + WS） | ✅ 用户验证通过（W5-05）；HTTPS 已验证；Windows 安装包待人工验收 |
-| 静态交互原型 | ✅ 零安装体验，纯前端虚拟数据 |
-| 验收、答辩材料 | 🟡 演示脚本与验收记录已就绪；A/B 签字、彩排与 Android 真机待完成 |
+## 环境要求
 
-演示种子：`make seed` / `make seed-reset`（3 用户 + 1 团队 + 5 活动 + 2 任务，可重复执行）。
+- Python 3.12+
+- Node.js 22 + pnpm
+- Windows 10/11（构建 Electron 安装包）
+- JDK 17/21 + Android SDK 37（构建 Android APK）
 
-- **零安装看界面**：直接打开 [静态交互原型](demo/index.html)（纯前端虚拟数据）。
-- **想跑正式版**：见 [共创者指南：从零搭建开发环境](docs/dev/02-共创者指南.md)。
+## 启动服务端
 
-![移动端：抽屉导航与周视图](demo/preview-mobile.png)
+```bash
+# 1. 生成 .env（已有 .env 时不会覆盖）
+python scripts/init_env.py
 
-## 产品功能
+# 2. 安装依赖
+cd server
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# Linux/WSL: source .venv/bin/activate
+pip install -e .
 
-### 团队与成员
+# 3. 初始化数据库
+alembic upgrade head
 
-- 用 8 位邀请码加入团队；邀请码可随时轮换，旧码立即失效。
-- 三种角色：**Owner**（创建者，唯一）、**Admin**（管理成员与邀请码）、**Member**（日常协作）。
-- 一个账号可加入多个团队（≤ 20 个），团队之间数据完全隔离。
-- 成员被移除后，其未完成任务自动变为“待重新指派”，避免任务悬空。
+# 4. 启动（单进程）
+uvicorn app.main:app --reload --port 8000
+```
 
-### 团队日历
+生产/静态托管时设置：
 
-- 月、周、日三种视图，支持“今天”、上一页/下一页。
-- 按成员筛选：全部成员 / 指定成员 / 只看我的。
-- 活动按“是否需要我参加”着色：需要=蓝、不需要=绿、私密=灰；任务截止按红/黄/白表示紧急程度。
-- 第一次使用可看侧栏“新手教程”（`/app/tutorial`）；侧栏“关于”（`/app/about`）介绍定位、功能与边界；颜色含义也见 [用户手册](docs/用户手册.md#31-颜色怎么读)。
-- 全天活动、跨天活动、23:30/00:00 等边界时间都能正确显示。
-- 团队日历按团队时区（默认 `Asia/Shanghai`）展示，换设备不会错位；「我的日程」按用户时区显示。
+```dotenv
+SERVE_WEB=1
+WEB_DIST=apps/web/dist
+```
 
-### 活动与邀约
+## 启动 Web
 
-- 创建活动：标题、开始/结束时间、全天、地点、描述、可见性。
-- 一次邀请多名团队成员；组织者自动“已接受”，其他人默认“待回应”。
-- 保存时自动检测参与者时间冲突，列出冲突成员与时段；可改时间，也可二次确认后强制创建。
-- 活动变更、取消会通知参与者；活动开始后锁定时间/地点，但仍可取消。
-- 支持补录过去的活动（不会补发提醒）。
+```bash
+pnpm install
+pnpm --filter @teamsync/web dev
+```
 
-### 忙闲与冲突
+构建静态文件：
 
-- 周视图按成员展示忙碌块，快速看出“谁什么时候有空”。
-- 私密活动在忙闲中只显示“忙碌”和时间段，不泄露标题、地点、描述。
-- 冲突只提示、不阻止：确认后可以强制保存。
-- 已拒绝邀请的成员不计入冲突；待定（tentative）计入冲突。
+```bash
+pnpm --filter @teamsync/web build
+```
 
-### 任务
+## 构建 Windows 桌面端
 
-- 每个任务一名负责人，负责人和截止时间必填；支持低/普通/高优先级。
-- 状态流转：待办 → 进行中 → 已完成；完成后记录完成时间，可重新打开。
-- 任务不占用时间网格，只出现在截止日；逾期任务红色标识并显示逾期天数。
-- 支持“我的 / 全部 / 按状态 / 按负责人”筛选。
+桌面端默认加载 `apps/desktop/desktop.config.json` 中的：
 
-### 通知与提醒
+```text
+https://teamsync.dawnzxx.icu/
+```
 
-- 事件的邀请、变更、取消，任务的指派、即将到期、逾期，都会生成站内通知。
-- 同一提醒只生成一次，避免重复打扰。
-- Web 端：未读角标、通知列表、单条/全部已读、点击跳转。
-- 桌面端：关闭窗口后驻留托盘，事件前 15 分钟弹系统通知。
-- Android：为未来 7 天的活动/任务安排本地定时通知，点击直接打开应用。
+构建：
 
-### 团队沟通
+```powershell
+pnpm --filter @teamsync/desktop build
+pnpm --filter @teamsync/desktop dist
+```
 
-- **通告**：管理员/所有者发布，可置顶、设失效时间、要求成员点“我知道了”；作者能看到已确认/未确认名单。
-- **对象内讨论**：活动、任务、通告下都可以讨论并 @ 成员；改期原因、任务要求、交接说明、受阻原因都落在对象上，而不是散在群里。
-- **通知**：一个入口两个标签——“全部动态”是按对象合并的事件流，“待处理”汇总“未确认通告 + @我 + 我负责对象的新消息”（打开即已读，通告必须点“我知道了”）。
-- **参与者备注**：邀请或回应时可以附一句要求（如“记得带电脑”），只有组织者/管理员和该成员本人可见。
-- 明确不做：自由聊天频道、一对一私信、消息内富文本/附件；文件共享走团队资源空间（见 [已知限制](docs/已知限制.md)）。
+输出：
 
-### 私密与权限
+```text
+release\TeamSync-Setup-0.1.0.exe
+release\TeamSync-0.1.0-portable.exe
+```
 
-- 活动可见性分 `team`（团队可见）和 `private`（仅组织者与参与者可见）。
-- 私密活动的标题、地点、描述不会出现在非参与者的任何响应里；知道 id 直接访问也返回 404。
-- 所有权限在服务端校验，前端隐藏按钮只是体验优化。
-- 非团队成员访问团队资源统一 404，不暴露团队是否存在。
-- 同一 IP + 用户名 60 秒内登录失败 5 次后返回 429 `RATE_LIMITED`，防止暴力撞库。
+安装包未签名，Windows 可能提示 SmartScreen。桌面端依赖网络，不提供离线数据。
 
-### 三端
+## 构建 Android
 
-| 端 | 能做什么 | 明确不做 |
-|---|---|---|
-| Web | 全部功能，桌面与手机浏览器可用 | — |
-| Windows 桌面 | 同一套 Web 界面 + 托盘 + 系统通知 + 无默认菜单栏 | 离线写入、离线缓存 |
-| Android | 同一套 Web 界面 + 本地定时通知 | 后台常驻推送、被杀死后仍实时同步 |
+在 Android Studio 打开：
 
-> Android 端复用同一套 Web 功能，但当前仍以 WebView 壳形式交付，真机验证与通知排程需按 [Android README](apps/mobile/todolist/README.md) 复核。
+```text
+apps/mobile/todolist
+```
 
-## 使用手册
+或命令行：
 
-完整操作步骤见 [用户手册](docs/用户手册.md)，覆盖：
+```powershell
+cd apps\mobile\todolist
+.\gradlew.bat :app:assembleDebug
+```
 
-- 注册/登录、创建/加入团队、邀请码与角色
-- 团队日历、活动与 RSVP、忙闲冲突、任务与依赖
-- 通知与提醒、我的日程、团队资源空间、AI 助手、Android
-- 私密活动可见性、成员管理、使用限制
+APK：
 
-README 只保留产品概览和开发入口，不重复用户手册正文。想快速跑起来见 [共创者指南](docs/dev/02-共创者指南.md)；8 分钟演示见 [验收与演示脚本](docs/04-验收与演示脚本.md)。
+```text
+apps\mobile\todolist\app\build\outputs\apk\debug\app-debug.apk
+```
 
-## 常见问题
+默认服务器地址在：
 
-**为什么同事看不到我的活动？**
-活动可见性可能设成了 `private`。私密活动只有组织者和参与者能看到详情，其他成员只能在忙闲里看到“忙碌”。
+```text
+apps/mobile/todolist/app/src/main/java/com/qba/todolist/MainActivity.kt
+```
 
-**明明有冲突，为什么还能创建？**
-冲突是提醒而不是硬性禁止。弹窗确认后可以强制保存，适合“就是要在这个时间开个短会”的场景。
+当前为 `https://teamsync.dawnzxx.icu/`。局域网调试可临时改为电脑 IP 或使用 `adb reverse`。
 
-**为什么显示的时间和我手机不一致？**
-TeamSync 的**团队日历**按团队时区显示（默认 `Asia/Shanghai`），**「我的日程」**按你的用户时区显示；数据库统一存 UTC，换设备不会改变活动绝对时间。
+## 功能概览
 
-**为什么没有收到提醒？**
-Web 需要页面在线；桌面端需要应用在托盘运行；Android 需要通知权限和“闹钟和提醒”权限。服务端停止时也不会补发。
+- 账号注册/登录、团队创建与邀请码加入
+- 团队日历、活动创建、邀请、RSVP、私密活动脱敏
+- 忙闲视图、冲突提示与强制保存
+- 任务负责人、状态、截止时间、逾期标记
+- 站内通知、WebSocket 实时刷新、桌面系统通知
+- 团队通告、对象内讨论、收件箱
+- Markdown 文档、表格协作、文件上传/预览
+- 个人日历、AI 助手、登录限流
 
-**能离线使用吗？**
-不能。MVP 是服务端权威，不做离线写入；断网时只能查看已加载内容，恢复后自动刷新。
+## 已知限制
 
-**能导出日历或同步 Google Calendar 吗？**
-不能，明确在范围外。
-
-**忘记密码怎么办？**
-当前版本不提供自助找回密码（邮箱验证/找回密码在范围外）；这是课程项目，遇到此情况请与项目组确认处理方式。修改密码为 P1 功能。
-
-**数据存在哪里？**
-服务端 SQLite 数据库；头像在 `server/data/avatars/`，团队资源文件在 `server/data/files/`，都不在数据库里。每日在线备份 SQLite 并保留 7 天；迁移或整体备份时请复制整个 `server/data/`。密码只存哈希，不存明文；私密活动在服务端脱敏后才返回。
-
-**有 iOS / 小程序吗？**
-没有。当前只交付 Web、Windows 桌面和 Android。
-
-**这是免费产品吗？**
-这是软件工程课程作业，不是商业产品，暂未声明开源许可证。
-
-## 路线图
-
-| 里程碑 | 时间 | 内容 | 状态 |
-|---|---|---|---|
-| M0 | 10/27–11/01 | 需求、设计、文档基线 | ✅ 完成 |
-| M1 | 11/02–11/08 | 仓库骨架、账号、团队、邀请码、三端空壳 | ✅ 完成 |
-| M2 | 11/09–11/15 | 日历、活动、RSVP、种子数据 | ✅ 完成 |
-| M3 | 11/16–11/22 | 忙闲、冲突、任务闭环 | ✅ 完成 |
-| M4 | 11/23–11/29 | WebSocket、通知、桌面/Android 提醒 | ✅ 完成（Android 真机待验） |
-| M5 | 11/30–12/06 | 测试、部署、打磨 | 🟡 进行中；Windows 全量回归、E2E、Android 真机待补 |
-| M6 | 12/07–12/13 | 验收、文档、答辩 | ⏳ 计划中 |
-
-## 参与开发
-
-- **第一次参与 / 从零搭环境**：[共创者指南](docs/dev/02-共创者指南.md)（Windows / WSL / macOS，含验证命令与常见故障）。
-- **了解架构与改代码**：[开发者指南](docs/dev/01-开发者指南.md)（目录、分层、契约、测试、调试）。
-- **与 AI 协作的规则**：[AGENTS.md](AGENTS.md)（命令、DoD、改动边界、提交与评审）。
-- **开发文档索引**：[docs/dev/README.md](docs/dev/README.md)。
-- **已有环境升级**：先执行 `make migrate`，再启动 `make dev`；升级前备份 `server/data/`（含数据库、头像与团队资源文件）。
-
-目标技术栈：FastAPI + SQLAlchemy 2.0 + Alembic + SQLite；React + Vite + TypeScript；Electron；Android 原生 WebView 壳。Electron 已有托盘/系统通知，并提供远程 HTTPS 薄客户端与 `electron-builder` NSIS/portable 配置；Windows 安装包与通知气泡待人工验收。Android 本地通知已接入原生 AlarmManager，真机验证待补。`docs/00` 的 Capacitor 基线差异见 [ADR-003](docs/changes/ADR-003-实现现状与冻结基线差异.md)（Proposed，待 A/B 批准），当前实现不新增 Capacitor 依赖。
+- 不做离线写入和离线数据缓存；断网时不能修改。
+- Electron 安装包未签名，依赖网络；Linux/macOS 安装包未提供。
+- Android 为 WebView 壳，当前未完成真机验收。
+- 本源码包不包含测试文件、部署脚本、demo 原型和过程文档。
+- 用户 AI Key 由服务端加密保存；生产必须使用 HTTPS。
 
 ## 文档
 
-| 文档 | 给谁看 | 内容 |
-|---|---|---|
-| [需求规格说明书](docs/02-需求规格说明书.md) | 产品 / 验收 | 用例、95 条需求编号、业务规则、验收标准 |
-| [概要设计说明书](docs/03-概要设计说明书.md) | 开发 | 架构、表结构、API 契约、算法、三端实现 |
-| [六周项目计划](docs/01-六周项目计划.md) | 项目组 | 逐周任务、分工、门禁、风险 |
-| [验收与演示脚本](docs/04-验收与演示脚本.md) | 答辩 | 8 分钟演示流程与兜底 |
-| [用户手册](docs/用户手册.md) | 使用者 | 5 分钟上手：团队、日历、活动、RSVP、任务、通知、我的日程、资源空间、AI |
-| [部署文档](docs/部署文档.md) | 部署/答辩 | 单机/局域网静态托管、备份恢复、Nginx 可选 |
-| [已知限制](docs/已知限制.md) | 项目组/评委 | 当前确实没做/没验证的内容 |
-| [静态交互原型说明](demo/README.md) | 所有人 | 原型能体验什么、边界在哪 |
-| [开发者指南](docs/dev/01-开发者指南.md) | 开发 | 代码地图、分层约定、测试与调试 |
-| [共创者指南](docs/dev/02-共创者指南.md) | 新成员 | 从零搭建环境、第一次提交、评审流程 |
-
-## 说明
-
-- 演示数据中的团队“软工大作业”和成员林、陈、王均为虚构；项目组实际为 2 人 + AI 辅助。
-- 静态原型不连接后端，刷新即重置；正式行为以需求规格和概要设计为准。
+- [用户手册](docs/用户手册.md)
