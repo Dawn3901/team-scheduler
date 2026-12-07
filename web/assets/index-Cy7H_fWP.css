@@ -3870,7 +3870,8 @@ position: relative;
 .timeline-event small { display: block; font-size: var(--text-caption); opacity: .8; white-space: nowrap; }
 .timeline-event strong { display: block; font-size: var(--text-body-sm); line-height: 1.5; overflow-wrap: anywhere; }
 .timeline-event:hover { filter: brightness(.97); box-shadow: 0 3px 10px #34405414; }
-.timeline-busy-block { position: absolute; inset-inline: 0; background: repeating-linear-gradient(135deg,#64748b14 0px,#64748b14 3px,transparent 3px,transparent 8px); border-left: 2px solid #94a3b8; }
+.timeline-busy-block { position: absolute; inset-inline: 0; overflow: hidden; padding: 2px 5px; background: repeating-linear-gradient(135deg,#64748b14 0px,#64748b14 3px,transparent 3px,transparent 8px); border-left: 2px solid #94a3b8; color: #64748b; font-size: var(--text-caption); line-height: 1.3; pointer-events: none; }
+.timeline-busy-block span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .timeline-reset { display: block; width: 100%; padding: var(--space-4); border: 0; border-top: 1px solid #edf0f5; color: var(--accent); background: #fafbfe; font: inherit; font-size: var(--text-meta); cursor: pointer; }
 @media (max-width: 600px) {
   .timeline-controls { flex-wrap: wrap; padding: var(--space-4); }
