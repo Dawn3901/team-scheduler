@@ -1,25 +1,35 @@
 import type { Paginated } from "../types";
 import { request } from "./client";
+import type { EventScope, Recurrence } from "./work";
 
 /** CR-002 / CAL-9：用户级个人日历；只对当前 token 的 owner 可见。 */
 export interface PersonalEvent {
-  id: number; title: string; description: string | null;
+  id: number;
+  /** CR-024：重复系列实例；普通事件为 null。 */
+  series_id?: number | null; original_start?: string | null;
+  series_count?: number; affected_count?: number;
+  title: string; description: string | null;
   start_at: string; end_at: string; all_day: boolean;
   location: string | null; color: string | null; share_busy: boolean; updated_at: string;
 }
 export interface PersonalEventInput {
   title: string; description?: string | null; start_at: string; end_at: string;
   all_day: boolean; location?: string | null; color?: string | null; share_busy: boolean;
+  /** CR-024：新建时的重复规则；编辑时由 scope 控制范围。 */
+  recurrence?: Recurrence;
 }
 
 export const listPersonalEvents = (from: string, to: string) =>
   request<Paginated<PersonalEvent>>(`/me/calendar?${new URLSearchParams({ from, to })}`);
 export const createPersonalEvent = (data: PersonalEventInput) =>
   request<PersonalEvent>("/me/events", { method: "POST", body: JSON.stringify(data) });
-export const updatePersonalEvent = (id: number, data: Partial<PersonalEventInput>) =>
+export const updatePersonalEvent = (
+  id: number,
+  data: Partial<PersonalEventInput> & { scope?: EventScope },
+) =>
   request<PersonalEvent>(`/me/events/${id}`, { method: "PATCH", body: JSON.stringify(data) });
-export const deletePersonalEvent = (id: number) =>
-  request<void>(`/me/events/${id}`, { method: "DELETE" });
+export const deletePersonalEvent = (id: number, scope: EventScope = "this") =>
+  request<void>(`/me/events/${id}?scope=${scope}`, { method: "DELETE" });
 
 /** CR-011：跨团队“我参加的团队活动”只读视图（attending=已接受/待定，invites=待回应）。 */
 export interface MyTeamEvent {

@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.schemas_work import RsvpValue, TaskPriority, TaskStatus
+from app.schemas_work import Recurrence, RsvpValue, TaskPriority, TaskStatus
 
 
 class PersonalEventCreate(BaseModel):
@@ -17,10 +17,16 @@ class PersonalEventCreate(BaseModel):
     location: str | None = None
     color: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
     share_busy: bool = True
+    # CR-024：与团队重复活动同口径；省略时创建单个事件。
+    recurrence: Recurrence | None = None
 
 
 class PersonalEventOut(BaseModel):
     id: int
+    series_id: int | None = None
+    original_start: str | None = None
+    series_count: int | None = None
+    affected_count: int | None = None
     title: str
     description: str | None = None
     start_at: str
@@ -39,6 +45,7 @@ class PersonalEventListOut(BaseModel):
 
 class PersonalEventPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    scope: Literal["this", "future", "all"] = "this"
     title: str | None = None
     description: str | None = None
     start_at: datetime | None = None

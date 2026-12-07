@@ -70,7 +70,8 @@ export default function CalendarTimeline<T extends TimelineItem>({days,items,bac
     const element = viewport.current;
     if (!element) return;
     const onWheel = (event: WheelEvent) => {
-      if (event.ctrlKey || event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+      // 普通滚轮留给页面/时间轴滚动；只有 Ctrl/⌘ + 滚轮才缩放。
+      if (!(event.ctrlKey || event.metaKey) || event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
       event.preventDefault();
       wheelTotal.current += event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientHeight : 1);
       if (Math.abs(wheelTotal.current) < 70) return;
@@ -99,19 +100,19 @@ export default function CalendarTimeline<T extends TimelineItem>({days,items,bac
   const columnStyle = {"--timeline-days":displayColumns.length} as CSSProperties;
   return <div className="timeline" style={columnStyle}>
     <div className="timeline-controls">
-      <span>滚轮向上放大 · 向下缩小 <span className="muted">/ 空闲时段自动折叠</span></span>
+      <span>Ctrl/⌘ + 滚轮缩放 <span className="muted">/ 空闲时段自动折叠</span></span>
       <div role="group" aria-label="时间粒度"><button type="button" aria-label="缩小时间轴" disabled={level === 0} onClick={() => changeLevel(level-1)}>−</button><output aria-live="polite">{step >= 60 ? `${step/60} 小时` : `${step} 分钟`}</output><button type="button" aria-label="放大时间轴" disabled={level === LEVELS.length-1} onClick={() => changeLevel(level+1)}>＋</button></div>
     </div>
     <div className="timeline-horizontal">
       <div className="timeline-sheet">
         <div className="timeline-head"><span className="timeline-corner">时间</span>{displayColumns.map(column => <div key={column.id} className={column.day === today ? "is-today" : ""}>{column.header}</div>)}</div>
         <div className="timeline-allday"><span>全天 / 截止</span>{displayColumns.map(column => <div key={column.id}>{items.filter(item => item.allDay && intersects(item,column.day) && (column.resourceId === undefined || item.resourceId === column.resourceId)).map(item => <button type="button" key={item.id} style={{"--event-color":item.color, "--event-text":TIMELINE_TEXT_COLOR, "--event-border":borderColorFor(item.color)} as CSSProperties} onClick={() => onSelect(item)} title={item.title}>{item.title}</button>)}</div>)}</div>
-        <div className="timeline-viewport" ref={viewport} tabIndex={0} aria-label="可缩放时间轴，使用滚轮调整粒度，方向键滚动">
+        <div className="timeline-viewport" ref={viewport} tabIndex={0} aria-label="可缩放时间轴，使用 Ctrl 或 Command 加滚轮调整粒度，方向键滚动">
           <div className="timeline-body" style={{height}}>
             {segments.map(segment => segment.folded ? <button type="button" className="timeline-fold" key={segment.start} style={{top:segment.top,height:segment.height}} onClick={() => setExpanded(current => [...current,`${segment.start}-${segment.end}`])}><span>{timeLabel(segment.start)} — {timeLabel(segment.end)}</span><span>··· 空闲 {((segment.end-segment.start)/60).toLocaleString("zh-CN")} 小时 · 点击展开</span></button> :
               <div className="timeline-row" key={segment.start} style={{top:segment.top,height:segment.height}}><span>{timeLabel(segment.start)}</span>{displayColumns.map(column => <button type="button" key={column.id} aria-label={`${column.day} ${timeLabel(segment.start)} 新建活动`} onClick={() => onCreate(new Date(`${column.day}T${timeLabel(segment.start)}`))} />)}</div>)}
             <div className="timeline-event-columns">{displayColumns.map(column => { const day = column.day; return <div className="timeline-event-column" key={column.id}>
-              {columnItems(backgroundItems,column).filter(item => intersects(item,day)).map(item => <div className="timeline-busy-block" key={item.id} title={item.title} style={{top:positionAt(segments,minutes(item.start,day)),height:positionAt(segments,minutes(item.end,day))-positionAt(segments,minutes(item.start,day))}} />)}
+              {columnItems(backgroundItems,column).filter(item => intersects(item,day)).map(item => <div className="timeline-busy-block" key={item.id} title={item.title} style={{top:positionAt(segments,minutes(item.start,day)),height:positionAt(segments,minutes(item.end,day))-positionAt(segments,minutes(item.start,day))}}>{item.label ? <span>{item.label}</span> : null}</div>)}
               {layoutEvents(items.filter(item => column.resourceId === undefined || item.resourceId === column.resourceId),day).map(({item,lane,lanes}) => {
                 const top = positionAt(segments,minutes(item.start,day));
                 return <button type="button" className="timeline-event" key={item.id} title={`${item.title} · ${format(item.start,"HH:mm")} – ${format(item.end,"HH:mm")}`} onClick={() => onSelect(item)} style={{"--event-color":item.color, "--event-text":TIMELINE_TEXT_COLOR, "--event-border":borderColorFor(item.color),top,height:Math.max(22,positionAt(segments,minutes(item.end,day))-top-3),left:`${lane/lanes*100}%`,width:`calc(${100/lanes}% - 5px)`} as CSSProperties}><small>{format(item.start,"HH:mm")} – {format(item.end,"HH:mm")}</small><strong>{item.label ?? item.title}</strong></button>;

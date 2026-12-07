@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import CalendarTimeline from "./CalendarTimeline";
@@ -35,18 +35,35 @@ describe("adaptive timeline", () => {
     const eventButton = screen.getByRole("button", { name: /团队会议/ });
     expect(eventButton.style.getPropertyValue("--event-text")).toBe("#111827");
     const viewport = screen.getByLabelText(/可缩放时间轴/);
+    // happy-dom 的 WheelEvent 不实现 ctrlKey/clientY；用普通 Event 补属性，
+    // 验证组件自己的 Ctrl/⌘ + 滚轮判断。
+    const wheel = (options: {deltaY: number; ctrlKey?: boolean; clientY?: number}) => {
+      const event = new Event("wheel", {bubbles: true, cancelable: true});
+      const values = {
+        ctrlKey: false, metaKey: false, shiftKey: false,
+        deltaX: 0, deltaMode: 0, ...options,
+      };
+      Object.entries(values).forEach(([key, value]) =>
+        Object.defineProperty(event, key, {value}),
+      );
+      fireEvent(viewport, event);
+    };
     expect(screen.getByRole("status")).toHaveTextContent("1 小时");
-    fireEvent.wheel(viewport,{deltaY:-100,clientY:100});
-    expect(screen.getByRole("status")).toHaveTextContent("30 分钟");
-    fireEvent.wheel(viewport,{deltaY:-100});
-    expect(screen.getByRole("status")).toHaveTextContent("15 分钟");
-    fireEvent.wheel(viewport,{deltaY:-100});
-    expect(screen.getByRole("button",{name:"放大时间轴"})).toBeDisabled();
+    // 普通滚轮只滚动，不缩放。
+    wheel({deltaY:-100,clientY:100});
+    expect(screen.getByRole("status")).toHaveTextContent("1 小时");
+    // Ctrl/⌘ + 滚轮才缩放。
+    wheel({deltaY:-100,ctrlKey:true,clientY:100});
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("30 分钟"));
+    wheel({deltaY:-100,ctrlKey:true});
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("15 分钟"));
+    wheel({deltaY:-100,ctrlKey:true});
+    await waitFor(() => expect(screen.getByRole("button",{name:"放大时间轴"})).toBeDisabled());
     await user.click(screen.getByRole("button",{name:/团队会议/}));
     expect(onSelect).toHaveBeenCalledWith(event);
     await user.click(screen.getByRole("button",{name:"2026-11-06 10:15 新建活动"}));
     expect(onCreate).toHaveBeenCalledWith(new Date("2026-11-06T10:15"));
-    for (let i=0;i<4;i++) fireEvent.wheel(viewport,{deltaY:100});
+    for (let i=0;i<4;i++) wheel({deltaY:100,ctrlKey:true});
     expect(screen.getByRole("status")).toHaveTextContent("2 小时");
     expect(screen.getByRole("button",{name:"缩小时间轴"})).toBeDisabled();
   });

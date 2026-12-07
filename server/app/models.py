@@ -235,6 +235,33 @@ class EventSeries(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class PersonalEventSeries(Base):
+    """CR-024：个人重复事件的规则元数据；实例仍物化为 personal_events 行。"""
+
+    __tablename__ = "personal_event_series"
+    __table_args__ = (
+        CheckConstraint("frequency IN ('weekly','biweekly')", name="ck_personal_series_frequency"),
+        CheckConstraint("count >= 1 AND count <= 52", name="ck_personal_series_count"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    frequency: Mapped[str] = mapped_column(String, nullable=False)
+    interval_weeks: Mapped[int] = mapped_column(default=1)
+    count: Mapped[int] = mapped_column(nullable=False)
+    until: Mapped[date | None] = mapped_column(Date, nullable=True)
+    timezone: Mapped[str] = mapped_column(String, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=now_utc
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=now_utc, onupdate=now_utc
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class PersonalEvent(Base):
     """用户级个人日历（CR-002 / CAL-9）：跨团队、仅 owner 可见，默认参与团队忙闲。"""
 
@@ -244,11 +271,18 @@ class PersonalEvent(Base):
         CheckConstraint("all_day IN (0,1)", name="ck_personal_events_all_day"),
         CheckConstraint("share_busy IN (0,1)", name="ck_personal_events_share_busy"),
         Index("ix_personal_events_user_start", "user_id", "start_at"),
+        Index("ix_personal_events_series", "series_id", "original_start"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    series_id: Mapped[int | None] = mapped_column(
+        ForeignKey("personal_event_series.id"), nullable=True
+    )
+    original_start: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
     title: Mapped[str] = mapped_column(String, nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
