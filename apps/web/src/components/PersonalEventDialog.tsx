@@ -1,5 +1,6 @@
 import {
   createPersonalEvent,
+  deletePersonalEvent,
   localInput,
   shiftDate,
   toUtc,
@@ -14,6 +15,7 @@ import {
 import { useState } from "react";
 
 import { useAction } from "../hooks/useWork";
+import { useConfirm } from "./ConfirmDialog";
 import { Modal } from "./Modal";
 
 /** 个人日程编辑弹窗（CR-013）：默认以忙碌参与团队忙闲；CR-024 支持重复系列。 */
@@ -33,6 +35,7 @@ export default function PersonalEventDialog({
   onSaved: () => void | Promise<void>;
 }) {
   const action = useAction();
+  const { confirm, confirmDialog } = useConfirm();
   const [defaults] = useState(() => {
     const start = initialStart ?? new Date().toISOString();
     const end = initialEnd ?? new Date(Date.parse(start) + 3600000).toISOString();
@@ -44,7 +47,29 @@ export default function PersonalEventDialog({
   const baseStart = localInput(event?.start_at ?? defaults.start, zone);
   const baseUntil = shiftDate(baseStart.slice(0, 10), 28);
 
+  const remove = async () => {
+    if (!event) return;
+    if (
+      !(await confirm({
+        title: "删除个人事件",
+        message: event.series_id
+          ? "按当前选择的范围删除，删除后不可恢复。"
+          : "删除后不可恢复。",
+        confirmLabel: "删除",
+        tone: "danger",
+      }))
+    ) {
+      return;
+    }
+    await action.run(async () => {
+      await deletePersonalEvent(event.id, event.series_id ? scope : "this");
+      onClose();
+      await onSaved();
+    });
+  };
+
   return (
+    <>
     <Modal title={event ? "编辑个人事件" : "新建个人事件"} onClose={onClose}>
       <form
         className="work-form"
@@ -198,8 +223,15 @@ export default function PersonalEventDialog({
           <button type="button" className="btn btn-secondary" onClick={onClose}>
             取消
           </button>
+          {event ? (
+            <button type="button" className="btn btn-danger" disabled={action.pending} onClick={() => void remove().catch(() => {})}>
+              删除
+            </button>
+          ) : null}
         </div>
       </form>
     </Modal>
+    {confirmDialog}
+    </>
   );
 }
