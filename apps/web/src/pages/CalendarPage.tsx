@@ -12,7 +12,6 @@ import FindTimePanel from "../components/FindTimePanel";
 import EventEditor from "../components/EventEditor";
 import { useMe, useTeam } from "../hooks/useSession";
 import { borderColorFor, CALENDAR_COLORS, eventColor, taskColor } from "../lib/calendarColors";
-import { normalizeIso } from "../lib/calendarDedupe";
 import { friendlyMessage } from "../lib/errors";
 import { ROLE_LABELS } from "../lib/copy";
 import { COLORS } from "../lib/tokens";
@@ -98,24 +97,13 @@ export default function CalendarPage() {
   ],[events.data,tasks.data,member,zone]);
   const error = events.error || tasks.error || members.error || (busy && availability.error);
   const visibleEvents = events.data?.items ?? [];
-  // 自己的活动已经作为可点事件显示，忙闲层不要再画一遍灰色斜纹。
-  // 自己的来源有三类：团队活动（我组织/参与）、个人日历事件、以及拿不到时的兜底——
-  // 只筛选“仅我”时，忙碌块本来就都是我的。
-  // 统一成 `...SSZ` 再比较：数据库可能返回微秒或 +00:00，字符串直接比较会漏判。
-  const mineBlocks = [
-    ...visibleEvents
-      .filter(e => e.status !== "cancelled" && e.my_response !== null && e.my_response !== "declined")
-      .map(e => ({start: normalizeIso(e.start_at), end: normalizeIso(e.end_at)})),
-    ...(personalEvents.data?.items ?? []).map(e => ({
-      start: normalizeIso(e.start_at),
-      end: normalizeIso(e.end_at),
-    })),
-  ];
+  // 自己的团队活动和个人事件都作为可点事件显示，忙闲层不再重复画自己的斜纹。
   const onlyMine = member !== "" && Number(member) === me?.id;
-  // 「仅我 / 我的活动」时把自己的个人事件也画成可点事件（灰色=私人），而不是忙闲斜纹。
+  const showOwnPersonal = !member || Number(member) === me?.id;
+  // 自己的个人事件在“全部成员”和“仅我”下都显示灰色私人块；筛选别人时不显示。
   const myPersonal = useMemo(
-    () => (onlyMine ? (personalEvents.data?.items ?? []) : []),
-    [onlyMine, personalEvents.data],
+    () => (showOwnPersonal ? (personalEvents.data?.items ?? []) : []),
+    [showOwnPersonal, personalEvents.data],
   );
   const invites = visibleEvents.filter(e => e.status === "confirmed" && e.my_response === "pending");
   const taskItems = tasks.data?.items ?? [];
@@ -187,7 +175,7 @@ export default function CalendarPage() {
           onView={next => setView(next as typeof view)} />
         <CalendarTimeline storageKey={`calendar-${id}`} days={days} items={dayItems} today={today}
           columns={view === "day" && resources.length ? resources.map(resource => ({id:`member-${resource.id}`,day:date,resourceId:resource.id,header:<MemberResourceHeader label={resource.title} resource={resource} />})) : undefined}
-          backgroundItems={busy ? (availability.data?.members || []).flatMap(m => m.blocks.filter(b => b.title === null && !b.all_day && (m.user_id !== me?.id || (!onlyMine && !mineBlocks.some(x => x.start === normalizeIso(b.start_at) && x.end === normalizeIso(b.end_at))))).map((b,i) => ({id:`busy-${m.user_id}-${i}`,title:"私密忙碌",start:calendarDate(b.start_at,zone),end:calendarDate(b.end_at,zone),allDay:false,color:COLORS.mutedBlock,resourceId:m.user_id}))) : []}
+          backgroundItems={busy ? (availability.data?.members || []).flatMap(m => m.blocks.filter(b => b.title === null && m.user_id !== me?.id).map((b,i) => ({id:`busy-${m.user_id}-${i}`,title:`${m.display_name}：私密活动`,label:`${m.display_name}：私密活动`,start:calendarDate(b.start_at,zone),end:calendarDate(b.end_at,zone),allDay:false,color:COLORS.mutedBlock,resourceId:m.user_id}))) : []}
           onCreate={start => setInitial(calendarUtc(start,zone))}
           onSelect={item => { if (item.personal) return; navigate(`/app/teams/${id}/${item.event ? `events/${item.event.id}` : `tasks?task=${item.taskId}`}`, { state: { fromCalendar: location.pathname } }); }} />
       </> : <Calendar<Item, MemberResource>

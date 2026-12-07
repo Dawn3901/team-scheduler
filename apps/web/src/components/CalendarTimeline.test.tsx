@@ -36,17 +36,21 @@ describe("adaptive timeline", () => {
     expect(eventButton.style.getPropertyValue("--event-text")).toBe("#111827");
     const viewport = screen.getByLabelText(/可缩放时间轴/);
     expect(screen.getByRole("status")).toHaveTextContent("1 小时");
+    // 普通滚轮只滚动，不缩放。
     fireEvent.wheel(viewport,{deltaY:-100,clientY:100});
+    expect(screen.getByRole("status")).toHaveTextContent("1 小时");
+    // Ctrl/⌘ + 滚轮才缩放。
+    fireEvent.wheel(viewport,{deltaY:-100,ctrlKey:true,clientY:100});
     expect(screen.getByRole("status")).toHaveTextContent("30 分钟");
-    fireEvent.wheel(viewport,{deltaY:-100});
+    fireEvent.wheel(viewport,{deltaY:-100,ctrlKey:true});
     expect(screen.getByRole("status")).toHaveTextContent("15 分钟");
-    fireEvent.wheel(viewport,{deltaY:-100});
+    fireEvent.wheel(viewport,{deltaY:-100,ctrlKey:true});
     expect(screen.getByRole("button",{name:"放大时间轴"})).toBeDisabled();
     await user.click(screen.getByRole("button",{name:/团队会议/}));
     expect(onSelect).toHaveBeenCalledWith(event);
     await user.click(screen.getByRole("button",{name:"2026-11-06 10:15 新建活动"}));
     expect(onCreate).toHaveBeenCalledWith(new Date("2026-11-06T10:15"));
-    for (let i=0;i<4;i++) fireEvent.wheel(viewport,{deltaY:100});
+    for (let i=0;i<4;i++) fireEvent.wheel(viewport,{deltaY:100,ctrlKey:true});
     expect(screen.getByRole("status")).toHaveTextContent("2 小时");
     expect(screen.getByRole("button",{name:"缩小时间轴"})).toBeDisabled();
   });
