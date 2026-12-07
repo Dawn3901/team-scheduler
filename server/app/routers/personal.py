@@ -1,7 +1,7 @@
 """CR-002 / CAL-9：个人日历端点，仅当前用户可访问（路径不含 user_id）。"""
 
 from datetime import datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
@@ -38,20 +38,36 @@ def calendar(user: CurrentUser, db: Db, start: From, end: To):
     return {"items": [personal.event_out(e) for e in items], "total": len(items)}
 
 
-@router.post("/me/events", status_code=201, response_model=PersonalEventOut)
+@router.post(
+    "/me/events",
+    status_code=201,
+    response_model=PersonalEventOut,
+    response_model_exclude_unset=True,
+)
 def create_event(user: CurrentUser, db: Db, payload: PersonalEventCreate):
-    return personal.event_out(personal.create(db, user, payload))
+    event, series_count = personal.create(db, user, payload)
+    return personal.event_out(event, series_count=series_count)
 
 
-@router.patch("/me/events/{event_id}", response_model=PersonalEventOut)
+@router.patch(
+    "/me/events/{event_id}",
+    response_model=PersonalEventOut,
+    response_model_exclude_unset=True,
+)
 def patch_event(event_id: int, user: CurrentUser, db: Db, payload: PersonalEventPatch):
     event = personal.get_owned(db, event_id, user)
-    return personal.event_out(personal.patch(db, event, user, payload))
+    updated, affected_count = personal.patch(db, event, user, payload)
+    return personal.event_out(updated, affected_count=affected_count)
 
 
 @router.delete("/me/events/{event_id}", status_code=204, response_model=None)
-def delete_event(event_id: int, user: CurrentUser, db: Db):
-    personal.delete(db, personal.get_owned(db, event_id, user))
+def delete_event(
+    event_id: int,
+    user: CurrentUser,
+    db: Db,
+    scope: Literal["this", "future", "all"] = "this",
+):
+    personal.delete(db, personal.get_owned(db, event_id, user), user, scope)
     return Response(status_code=204)
 
 

@@ -18,6 +18,7 @@ BUSINESS_TABLES = {
     "event_series",
     "task_dependencies",
     "personal_events",
+    "personal_event_series",
     "announcements",
     "announcement_acks",
     "messages",
@@ -70,7 +71,7 @@ def test_upgrade_head_downgrade_and_upgrade_again(tmp_path: Path) -> None:
     assert {"idx_team_members_user", "idx_team_one_owner"} <= _indexes(db_path, "team_members")
     with sqlite3.connect(db_path) as connection:
         version = connection.execute("SELECT version_num FROM alembic_version").fetchone()
-    assert version == ("b7c9e2a1d4f6",)
+    assert version == ("c3d4e5f6a7b8",)
 
     drift = _run_alembic(db_path, "check")
     assert drift.returncode == 0, drift.stdout + drift.stderr

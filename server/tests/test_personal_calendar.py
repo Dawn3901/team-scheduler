@@ -352,3 +352,89 @@ def test_my_open_tasks_lists_assignee_tasks(client, people):
     assert completed.status_code == 200
     after = client.get("/api/v1/me/tasks", headers=headers(owner)).json()
     assert all(t["title"] != "逾期任务" for t in after["overdue"])
+
+
+
+def test_recurring_personal_events_create_scope_and_delete(client, people):
+    _team, owner, _mate, _outsider, headers = people
+    start = datetime(2027, 3, 1, 1, 0, tzinfo=UTC)
+    created = client.post(
+        "/api/v1/me/events",
+        json=payload(
+            title="每周复盘",
+            start_at=start.isoformat(),
+            end_at=(start + timedelta(hours=1)).isoformat(),
+            recurrence={"frequency": "weekly", "count": 3},
+        ),
+        headers=headers(owner),
+    )
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert body["series_count"] == 3
+    assert body["series_id"] is not None
+    event_id = body["id"]
+
+    listed = client.get(
+        "/api/v1/me/calendar",
+        params={"from": "2027-03-01T00:00:00Z", "to": "2027-04-01T00:00:00Z"},
+        headers=headers(owner),
+    ).json()
+    assert listed["total"] == 3
+    assert [item["title"] for item in listed["items"]] == ["每周复盘"] * 3
+
+    future = client.patch(
+        f"/api/v1/me/events/{event_id}",
+        json={"title": "复盘（改）", "scope": "future"},
+        headers=headers(owner),
+    )
+    assert future.status_code == 200, future.text
+    assert future.json()["affected_count"] == 3
+    after = client.get(
+        "/api/v1/me/calendar",
+        params={"from": "2027-03-01T00:00:00Z", "to": "2027-04-01T00:00:00Z"},
+        headers=headers(owner),
+    ).json()
+    assert [item["title"] for item in after["items"]] == ["复盘（改）"] * 3
+
+    removed = client.delete(
+        f"/api/v1/me/events/{event_id}?scope=all", headers=headers(owner)
+    )
+    assert removed.status_code == 204
+    remaining = client.get(
+        "/api/v1/me/calendar",
+        params={"from": "2027-03-01T00:00:00Z", "to": "2027-04-01T00:00:00Z"},
+        headers=headers(owner),
+    ).json()
+    assert remaining["total"] == 0
+
+
+def test_personal_recurrence_validation(client, people):
+    _team, owner, _mate, _outsider, headers = people
+    both = client.post(
+        "/api/v1/me/events",
+        json=payload(
+            recurrence={"frequency": "weekly", "count": 2, "until": "2027-03-20"},
+        ),
+        headers=headers(owner),
+    )
+    assert both.status_code == 422
+    assert both.json()["code"] == "INVALID_RECURRENCE"
+
+    too_many = client.post(
+        "/api/v1/me/events",
+        json=payload(
+            recurrence={"frequency": "weekly", "count": 53},
+        ),
+        headers=headers(owner),
+    )
+    assert too_many.status_code == 422
+    assert too_many.json()["code"] == "INVALID_RECURRENCE"
+
+    bad_frequency = client.post(
+        "/api/v1/me/events",
+        json=payload(
+            recurrence={"frequency": "daily", "count": 2},
+        ),
+        headers=headers(owner),
+    )
+    assert bad_frequency.status_code in (400, 422)
